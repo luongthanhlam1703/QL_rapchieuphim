@@ -1,0 +1,106 @@
+.ticket-detail-page { --ticket-paper: #f6f1e3; background: radial-gradient(ellipse at 65% 40%, #fcf8ed, var(--ticket-paper)); }
+.ticket-detail-page .page { max-width: 1180px; padding: 28px 24px 42px; }
+.ticket-icon-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ticket-icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.ticket-detail-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.ticket-detail-toolbar > div { display: flex; flex-wrap: wrap; gap: 9px; }
+.ticket-detail-page .ticket-detail-toolbar .btn { min-height: 34px; padding: 7px 12px; border-radius: 5px; font-size: 12px; }
+.ticket-detail-page .ticket-detail-toolbar .ticket-print { gap: 7px; background: #fffbef; }
+.ticket-print .ticket-icon { width: 15px; height: 15px; }
+.ticket-detail-page .btn-primary { color: #fff7e9; border-color: #6c121b; background: #791820; }
+.ticket-detail-page .btn-primary:hover { background: #5f1118; }
+.ticket-detail-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: stretch; gap: 22px; }
+.electronic-ticket { position: relative; display: flex; flex-direction: column; align-items: center; padding: 30px 24px 26px; overflow: hidden; color: #fff6e5; background: linear-gradient(135deg, #68131b, #42070e 85%); box-shadow: 0 5px 14px #4e291b21; text-align: center; }
+.stub-notch { position: absolute; width: 38px; height: 38px; border-radius: 50%; background: var(--ticket-paper); }
+.notch-top-left { top: -19px; left: -19px; }.notch-top-right { top: -19px; right: -19px; }
+.notch-bottom-left { bottom: -19px; left: -19px; }.notch-bottom-right { bottom: -19px; right: -19px; }
+.ticket-kicker { margin: 0 0 10px; font-size: 17px; font-weight: 500; text-transform: uppercase; }
+.electronic-ticket-status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #aec49350; border-radius: 20px; background: #52733d; color: #f8f3dc; font-size: 11px; }
+.electronic-ticket-status > span { color: #bddea0; font-size: 10px; }
+.electronic-ticket-status.is-pending { background: #8c6a30; border-color: #d9b56580; }.electronic-ticket-status.is-pending > span { color: #f1d792; }
+.electronic-ticket-status.is-cancelled { background: #8f4d48; border-color: #d9a69a70; }.electronic-ticket-status.is-cancelled > span { color: #e6c3b9; }
+.electronic-ticket h1 { max-width: 100%; margin: 21px 0 0; color: #fff4df; font-size: 23px; line-height: 1.4; overflow-wrap: anywhere; }
+.electronic-ticket-code { margin: 24px 0 20px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.electronic-ticket-code strong { font-weight: 500; }
+.electronic-ticket-qr { display: inline-flex; padding: 6px; border: 4px solid #c49b57; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #f4d9a7, 0 4px 12px #24050744; }
+.electronic-ticket-qr svg { display: block; width: 192px; height: 192px; max-width: 100%; background: #fff; border-radius: 5px; }
+.electronic-ticket-hint { margin: 26px 0 0; font-size: 12px; line-height: 1.7; color: #f5e2ca; }
+.electronic-ticket-scan { margin: 5px 0 0; color: #c69c80; font-size: 10px; }
+.electronic-ticket-unissued { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 210px; padding: 20px 12px; margin-top: 4px; border: 1px dashed #c9a67470; border-radius: 10px; color: #e4c6a3; }
+.electronic-ticket-unissued > .ticket-icon { width: 45px; height: 45px; margin-bottom: 16px; }
+.electronic-ticket-unissued h2 { margin: 0 0 10px; color: #ffeacb; font-size: 17px; }
+.electronic-ticket-unissued p { margin: 0; font-size: 12px; line-height: 1.7; }
+.ticket-detail-information { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ticket-information-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; flex: 1; }
+.ticket-information-card, .ticket-note-card { border: 1px solid #d7c9af; border-radius: 12px; background: #fffcf2; box-shadow: 0 4px 11px #66502b18; }
+.ticket-information-card { min-width: 0; padding: 21px 18px; color: #4d3929; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.ticket-section-icon { display: grid; place-items: center; width: 50px; height: 50px; flex: 0 0 auto; border-radius: 17px; background: #efdbaf; color: #74222a; }
+.ticket-section-icon .ticket-icon { width: 29px; height: 29px; }
+.ticket-information-card h2 { margin: 18px 0 12px; padding-bottom: 10px; border-bottom: 1px solid #e4dac6; color: #422b20; font-size: 14px; line-height: 1.5; text-transform: uppercase; }
+.ticket-information-card p { margin: 5px 0; }
+.ticket-information-card .ticket-movie-name { margin: 0 0 17px; color: #432c20; font-size: 15px; font-weight: 700; line-height: 1.5; }
+.ticket-info-block { margin: 14px 0; }
+.ticket-info-block h3 { margin: 0; color: #563b28; font-size: 13px; font-weight: 700; }
+.ticket-info-block p { margin: 0; }
+.ticket-information-card .ticket-show-time { margin-top: 15px; }
+.ticket-information-card .ticket-format-label { margin-top: 18px; color: #6b4b30; font-weight: 700; }
+.ticket-payment-breakdown { margin: 0; }
+.ticket-payment-breakdown > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e7ddca; }
+.ticket-payment-breakdown dt { flex: 0 1 45%; font-size: 12px; }
+.ticket-payment-breakdown dd { flex: 1; margin: 0; text-align: right; font-size: 13px; }
+.ticket-payment-breakdown .ticket-payment-total { margin-top: 9px; padding-top: 14px; border-bottom: 0; color: #6d2027; font-weight: 700; }
+.ticket-payment-total dd { white-space: nowrap; }
+.ticket-combo-lines { margin: 14px 0 0; padding-left: 15px; color: #9d8260; font-size: 11px; }
+.ticket-note-card { display: flex; gap: 16px; padding: 21px 20px; }
+.ticket-note-content { min-width: 0; flex: 1; }
+.ticket-note-card h2 { margin: 0 0 6px; color: #4c3222; font-size: 14px; text-transform: uppercase; }
+.ticket-note-card p { margin: 4px 0; color: #70553a; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.ticket-note-card .ticket-note-secondary { color: #9b805d; font-size: 11px; }
+.ticket-note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ticket-note-actions:has(> *) { margin-top: 14px; }
+.ticket-note-actions form { margin: 0; }
+.ticket-detail-page .ticket-note-actions .btn { min-height: 34px; border-radius: 5px; font-size: 12px; }
+.ticket-detail-page .btn-danger { color: #9b4342; border-color: #d9bca8; background: #fbefe4; }
+@media (max-width: 1050px) {
+    .ticket-detail-layout { grid-template-columns: 260px minmax(0, 1fr); gap: 18px; }
+    .electronic-ticket { padding: 28px 20px; }
+    .ticket-information-grid { gap: 12px; }
+    .ticket-information-card { padding: 18px 14px; font-size: 12px; }
+    .ticket-information-card h2 { font-size: 12px; }
+    .ticket-payment-breakdown dd { font-size: 12px; }
+}
+@media (max-width: 850px) {
+    .ticket-detail-layout { grid-template-columns: 1fr; }
+    .electronic-ticket { width: min(100%, 380px); justify-self: center; padding: 28px; }
+    .electronic-ticket h1 { margin-top: 16px; font-size: 22px; }
+    .ticket-information-card { padding: 20px 16px; }
+    .ticket-information-card h2 { font-size: 13px; }
+}
+@media (max-width: 560px) {
+    .ticket-detail-page .page { padding: 20px 16px 32px; }
+    .ticket-detail-toolbar { flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .ticket-detail-toolbar > div { margin-left: auto; }
+    .ticket-information-grid { grid-template-columns: 1fr; }
+    .ticket-information-card { padding: 20px; font-size: 14px; }
+    .ticket-information-card h2 { font-size: 14px; }
+    .ticket-payment-breakdown dd { font-size: 14px; }
+    .ticket-note-card { padding: 18px; gap: 12px; }
+    .ticket-note-card .ticket-section-icon { width: 40px; height: 40px; border-radius: 13px; }
+    .ticket-note-card .ticket-section-icon .ticket-icon { width: 24px; height: 24px; }
+}
+@media print {
+    @page { size: A4 landscape; margin: 12mm; }
+    body.ticket-detail-page { display: block; color: #312117; background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .ticket-detail-page .topbar, .ticket-detail-page .site-footer, .ticket-detail-toolbar, .ticket-note-actions, .ticket-detail-page .booking-lock-backdrop, .ticket-detail-page .page > .notice, .ticket-detail-page .page > .error { display: none !important; }
+    .ticket-detail-page .page { max-width: none; width: 100%; padding: 0; margin: 0; }
+    .ticket-detail-layout { grid-template-columns: 64mm minmax(0, 1fr); gap: 5mm; break-inside: avoid; }
+    .electronic-ticket { width: auto; justify-self: stretch; padding: 7mm 5mm; box-shadow: none; }
+    .stub-notch { background: #fff; }
+    .electronic-ticket h1 { font-size: 19px; }
+    .electronic-ticket-qr svg { width: 44mm; height: 44mm; }
+    .ticket-information-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3mm; }
+    .ticket-information-card { padding: 5mm 3mm; font-size: 11px; box-shadow: none; }
+    .ticket-information-card h2 { font-size: 12px; }
+    .ticket-note-card { box-shadow: none; }
+    .ticket-payment-breakdown dd { font-size: 11px; }
+}

@@ -1,0 +1,14 @@
+.staff-current-shift { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.staff-date-filter { align-items:end; }
+.staff-date-filter label { display:grid; gap:6px; font-size:13px; }
+.staff-shift-table { overflow-x:auto; }
+.staff-shift-table table { min-width:680px; }
+.staff-shift-table td { vertical-align:top; }
+.staff-shift-table td:last-child { width:280px; }
+.staff-request-form summary { cursor:pointer; color:#1d4ed8; padding:8px 0; font-weight:600; }
+.staff-request-form form { display:grid; gap:12px; padding:14px; margin-top:8px; background:#f8fafc; border:1px solid #dbe3ef; border-radius:8px; }
+.staff-request-form label { display:grid; gap:6px; font-size:12px; }
+.staff-request-form :is(input,select,textarea) { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:6px; padding:8px; font:inherit; }
+.staff-request-history { padding:16px 0; border-bottom:1px solid #e2e8f0; }
+.staff-request-history p { white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:600px) { .staff-current-shift { align-items:start; flex-direction:column; } }

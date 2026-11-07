@@ -1,0 +1,1 @@
+<span class="film-stars" role="img" aria-label="{{ $value }}/5 sao"><span aria-hidden="true">★★★★★</span><span class="film-stars-filled" style="width: {{ max(0, min(100, $value * 20)) }}%" aria-hidden="true">★★★★★</span></span>
