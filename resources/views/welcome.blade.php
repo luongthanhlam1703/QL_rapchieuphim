@@ -50,7 +50,7 @@
             <svg aria-hidden="true"><use href="#home-seats"/></svg>
             <div>
             <h3>Chọn ghế trực quan</h3>
-            <p class="muted">Sơ đồ ghế hiển thị rõ ghế thường, VIP, ghế đôi và ghế đã đặt.</p>
+            <p class="muted">Sơ đồ ghế hiển thị rõ ghế đơn, ghế đôi và ghế đã đặt.</p>
             </div>
         </div>
         <div class="feature">

@@ -45,13 +45,6 @@
             }
         </style>
 
-        @if ($thongKeCaNhan)
-            <div class="seller-stats" aria-label="Kết quả bán vé hôm nay của tôi">
-                <div class="seller-stat">@include('admin.partials.icon', ['name' => 'receipt'])<span>Đơn hàng hôm nay</span><strong>{{ $thongKeCaNhan['so_don'] }}</strong><small>{{ $thongKeCaNhan['so_don_cho_thanh_toan'] }} đơn đang chờ thanh toán</small></div>
-                <div class="seller-stat">@include('admin.partials.icon', ['name' => 'ticket'])<span>Vé của tôi hôm nay</span><strong>{{ $thongKeCaNhan['so_ve'] }}</strong><small>{{ $thongKeCaNhan['so_don_da_thanh_toan'] }} đơn đã thanh toán</small></div>
-                <div class="seller-stat">@include('admin.partials.icon', ['name' => 'chart'])<span>Tổng tiền đơn hôm nay</span><strong>{{ number_format($thongKeCaNhan['tong_tien'], 0, ',', '.') }} <small>₫</small></strong><small>Đơn do tôi tạo tại quầy</small></div>
-            </div>
-        @endif
         <div class="panel seller-head">
             <nav class="work-tabs" aria-label="Chức năng bán vé">
                 <a href="{{ route('staff.banve.index', ['ngay' => $ngayDangChon]) }}" class="{{ $tab === 'ban_ve' ? 'is-active' : '' }}" @if ($tab === 'ban_ve') aria-current="page" @endif>Bán vé</a>
@@ -81,7 +74,8 @@
             <form method="GET" action="{{ route('staff.banve.index') }}" class="seller-filter">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 @if ($tab === 'ban_ve')
-                    <input type="date" name="ngay" value="{{ $ngayDangChon }}">
+                    <input type="date" name="ngay" value="{{ $ngayDangChon }}" aria-label="Ngày chiếu">
+                    <label><input type="checkbox" name="con_ghe" value="1" @checked(request()->boolean('con_ghe'))> Suất sắp chiếu còn ghế</label>
                 @else
                     <input type="hidden" name="trang_thai" value="{{ $trangThaiDon }}">
                 @endif
@@ -209,6 +203,12 @@
         @endif
     </div>
     </div>
+    @if ($thongKeCaNhan)
+        <details class="panel">
+            <summary>Thống kê bán vé của tôi</summary>
+            <p>{{ $thongKeCaNhan['so_don'] }} đơn · {{ $thongKeCaNhan['so_ve'] }} vé · {{ number_format($thongKeCaNhan['tong_tien'], 0, ',', '.') }} đ</p>
+        </details>
+    @endif
     <dialog class="seller-booking-modal" id="seller-booking-modal" aria-labelledby="seller-booking-title">
         <header class="seller-booking-header"><div><small>BÁN VÉ TẠI QUẦY</small><h2 id="seller-booking-title">Chọn ghế & tạo đơn</h2></div><div class="seller-booking-tools"><button class="admin-theme-toggle" type="button" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối">@include('admin.partials.icon', ['name' => 'sun'])</button><button type="button" data-close-booking aria-label="Đóng bảng chọn ghế">@include('admin.partials.icon', ['name' => 'plus'])</button></div></header>
         <div class="seller-booking-body">

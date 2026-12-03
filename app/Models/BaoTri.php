@@ -24,6 +24,8 @@ class BaoTri extends Model
         'xac_nhan_tam_dung_luc',
         'mo_lai_luc',
         'ly_do_tu_choi',
+        'nhan_sua_luc',
+        'ghi_chu_sua',
     ];
 
     protected $casts = [
@@ -31,6 +33,7 @@ class BaoTri extends Model
         'thoi_gian_hoan_tat' => 'datetime',
         'xac_nhan_tam_dung_luc' => 'datetime',
         'mo_lai_luc' => 'datetime',
+        'nhan_sua_luc' => 'datetime',
     ];
 
     public function phongChieu()

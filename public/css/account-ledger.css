@@ -44,6 +44,7 @@
 .ledger-status.is-paid { color: #806026; background: #f0e3bc; border-color: #e5d4a2; }
 .ledger-status.is-pending { color: #a17b30; background: #faf0d5; border-color: #ebd5a1; }
 .ledger-status.is-cancelled { color: #9b5d50; background: #f5e3dc; border-color: #ecd0c4; }
+.ledger-status.is-refunded { color: #3a603d; background: #e7efdf; border-color: #c9dbc0; }
 .ledger-status.is-failed { color: #a04143; background: #f9e6e3; border-color: #eac5bf; }
 .wallet-meta { display: flex; flex-direction: column; justify-content: center; min-height: 70px; padding: 0 18px; border-left: 1px solid #e4d9c4; border-right: 1px solid #e4d9c4; color: #725b43; }
 .wallet-meta p { display: flex; align-items: flex-start; gap: 8px; margin: 5px 0; font-size: 12px; line-height: 1.5; }

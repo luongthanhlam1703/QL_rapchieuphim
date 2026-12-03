@@ -7,20 +7,26 @@ use App\Models\Ve;
 use App\Models\VeCombo;
 use App\Services\ThongKeService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class DichVuController extends Controller
 {
     public function index(Request $request, ThongKeService $thongKeService)
     {
         $chiNhanhId = $this->chiNhanhNhanVien();
-        $duLieuThongKe = $request->validate(['ngay_thong_ke' => 'nullable|date_format:Y-m-d']);
+        $duLieuThongKe = $request->validate([
+            'ngay_thong_ke' => 'nullable|date_format:Y-m-d',
+            'q' => 'nullable|string|max:255',
+            'trang_thai' => ['nullable', \Illuminate\Validation\Rule::in(['chua_giao', 'da_giao', 'tat_ca', ...array_keys(VeCombo::TRANG_THAI_CHUAN_BI)])],
+        ]);
         $ngayThongKe = $duLieuThongKe['ngay_thong_ke'] ?? now()->toDateString();
         $nhanVien = auth('staff')->user();
         $thongKeCaNhan = $chiNhanhId
             ? $thongKeService->thongKeDichVu($nhanVien->id, $chiNhanhId, $ngayThongKe, $ngayThongKe)
             : null;
-        $tuKhoa = $request->query('q');
-        $trangThai = $request->query('trang_thai', 'chua_giao');
+        $tuKhoa = $duLieuThongKe['q'] ?? null;
+        $trangThai = $duLieuThongKe['trang_thai'] ?? 'chua_giao';
 
         $veCombos = VeCombo::with('comboDichVu', 've.user', 've.ghe', 've.suatChieu.phim', 've.suatChieu.phongChieu.chiNhanh')
             ->whereHas('ve', fn ($query) => $query->where('trang_thai', 'da_thanh_toan'))
@@ -29,10 +35,12 @@ class DichVuController extends Controller
             })
             ->when($trangThai === 'chua_giao', fn ($query) => $query->where('da_giao', false))
             ->when($trangThai === 'da_giao', fn ($query) => $query->where('da_giao', true))
+            ->when(isset(VeCombo::TRANG_THAI_CHUAN_BI[$trangThai]), fn ($query) => $query->where('da_giao', false)->where('trang_thai_chuan_bi', $trangThai))
             ->when($tuKhoa, function ($query) use ($tuKhoa) {
                 $query->where(function ($q) use ($tuKhoa) {
                     $q->whereHas('comboDichVu', fn ($combo) => $combo->where('ten_combo', 'like', "%{$tuKhoa}%"))
                         ->orWhereHas('ve', fn ($ve) => $ve->where('ma_ve', 'like', "%{$tuKhoa}%"))
+                        ->orWhereHas('ve', fn ($ve) => $ve->where('ma_dat_ve', 'like', "%{$tuKhoa}%")->orWhere('khach_ten', 'like', "%{$tuKhoa}%"))
                         ->orWhereHas('ve', fn ($ve) => $ve->where('khach_email', 'like', "%{$tuKhoa}%"))
                         ->orWhereHas('ve', fn ($ve) => $ve->where('khach_so_dien_thoai', 'like', "%{$tuKhoa}%"))
                         ->orWhereHas('ve.user', function ($userQuery) use ($tuKhoa): void {
@@ -42,7 +50,12 @@ class DichVuController extends Controller
                         ->orWhereHas('ve.suatChieu.phim', fn ($phim) => $phim->where('ten_phim', 'like', "%{$tuKhoa}%"));
                 });
             })
-            ->latest()
+            ->join('ve', 've.id', '=', 've_combo.ve_id')
+            ->join('suat_chieu', 'suat_chieu.id', '=', 've.suat_chieu_id')
+            ->select('ve_combo.*')
+            ->orderByRaw('CASE WHEN suat_chieu.ngay_chieu > ? OR (suat_chieu.ngay_chieu = ? AND suat_chieu.gio_bat_dau >= ?) THEN 0 ELSE 1 END',
+                [now()->toDateString(), now()->toDateString(), now()->format('H:i:s')])
+            ->orderBy('suat_chieu.ngay_chieu')->orderBy('suat_chieu.gio_bat_dau')->orderBy('ve_combo.id')
             ->paginate(15)
             ->withQueryString();
 
@@ -67,7 +80,7 @@ class DichVuController extends Controller
                     $query->whereHas('suatChieu.phongChieu', fn ($phong) => $phong->where('chi_nhanh_id', $chiNhanhId));
                 })
                 ->where(function ($query) use ($request): void {
-                    $query->where('ma_ve', $request->ma_ve)
+                    $query->where('ma_ve', $request->ma_ve)->orWhere('ma_dat_ve', $request->ma_ve)
                         ->orWhere('khach_email', $request->ma_ve)
                         ->orWhere('khach_so_dien_thoai', $request->ma_ve)
                         ->orWhereHas('user', function ($userQuery) use ($request): void {
@@ -79,35 +92,67 @@ class DichVuController extends Controller
                 ->first();
         }
 
-        return view('staff.dich_vu.tra_cuu', compact('ve'));
+        $veList = collect();
+        if ($ve) {
+            $veList = Ve::with('veCombos.comboDichVu', 'ghe')
+                ->where('trang_thai', 'da_thanh_toan')->where('nguon_dat', $ve->nguon_dat)
+                ->whereHas('suatChieu.phongChieu', fn ($phong) => $phong->where('chi_nhanh_id', $ve->suatChieu->phongChieu->chi_nhanh_id))
+                ->where(fn ($query) => $ve->ma_dat_ve ? $query->where('ma_dat_ve', $ve->ma_dat_ve) : $query->whereKey($ve->id))
+                ->orderBy('id')->get();
+        }
+        return view('staff.dich_vu.tra_cuu', compact('ve', 'veList'));
     }
 
     public function giao(VeCombo $veCombo)
     {
-        $veCombo->load('ve.suatChieu.phongChieu');
-        $this->kiemTraChiNhanh($veCombo->ve);
+        try {
+            DB::transaction(function () use ($veCombo) {
+                $ticket = Ve::whereKey($veCombo->ve_id)->lockForUpdate()->firstOrFail();
+                $this->kiemTraChiNhanh($ticket);
+                $line = VeCombo::whereKey($veCombo->id)->lockForUpdate()->firstOrFail();
+                if ($ticket->trang_thai !== 'da_thanh_toan') throw ValidationException::withMessages(['loi' => 'Chỉ giao combo cho vé đã thanh toán, chưa hoàn/hủy.']);
+                if ($line->da_giao) throw ValidationException::withMessages(['loi' => 'Combo này đã được giao trước đó.']);
+                $line->update(['da_giao' => true, 'thoi_gian_giao' => now(), 'giao_boi_id' => auth('staff')->id()]);
+            }, 3);
+        } catch (ValidationException $error) { return back()->withErrors($error->errors()); }
+        return back()->with('thongbao', 'Đã xác nhận giao combo cho khách.');
+    }
 
-        if ($veCombo->ve->trang_thai !== 'da_thanh_toan') {
-            return back()->withErrors(['loi' => 'Chi giao combo cho ve da thanh toan.']);
-        }
+    public function giaoNhieu(Request $request, Ve $ve)
+    {
+        $this->kiemTraChiNhanh($ve);
+        $data = $request->validate(['combo' => 'required|array|min:1', 'combo.*' => 'required|integer|distinct|min:1']);
+        $ids = array_map('intval', $data['combo']);
+        DB::transaction(function () use ($ve, $ids) {
+            $tickets = Ve::where('nguon_dat', $ve->nguon_dat)
+                ->whereHas('suatChieu.phongChieu', fn ($q) => $q->where('chi_nhanh_id', $ve->suatChieu->phongChieu->chi_nhanh_id))
+                ->where(fn ($q) => $ve->ma_dat_ve ? $q->where('ma_dat_ve', $ve->ma_dat_ve) : $q->whereKey($ve->id))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $lines = VeCombo::whereKey($ids)->whereIn('ve_id', $tickets->keys())->orderBy('id')->lockForUpdate()->get();
+            if ($lines->count() !== count($ids) || $lines->contains(fn ($line) => $line->da_giao || $tickets[$line->ve_id]->trang_thai !== 'da_thanh_toan')) {
+                throw ValidationException::withMessages(['combo' => 'Có combo đã giao, thuộc đơn khác hoặc vé không còn hợp lệ. Kiểm tra lại danh sách.']);
+            }
+            VeCombo::whereKey($lines->modelKeys())->update(['da_giao' => true, 'thoi_gian_giao' => now(), 'giao_boi_id' => auth('staff')->id()]);
+        }, 3);
 
-        if ($veCombo->da_giao) {
-            return back()->withErrors(['loi' => 'Combo nay da duoc danh dau giao truoc do.']);
-        }
+        return back()->with('thongbao', 'Đã giao các món đã chọn.');
+    }
 
-        $soDongCapNhat = VeCombo::whereKey($veCombo->id)
-            ->where('da_giao', false)
-            ->update([
-            'da_giao' => true,
-            'thoi_gian_giao' => now(),
-            'giao_boi_id' => auth('staff')->id(),
-        ]);
+    public function chuanBi(Request $request, VeCombo $veCombo)
+    {
+        $data = $request->validate(['trang_thai' => ['required', \Illuminate\Validation\Rule::in(array_keys(VeCombo::TRANG_THAI_CHUAN_BI))]]);
+        DB::transaction(function () use ($veCombo, $data) {
+            $ve = Ve::whereKey($veCombo->ve_id)->lockForUpdate()->firstOrFail();
+            $this->kiemTraChiNhanh($ve);
+            $combo = VeCombo::whereKey($veCombo->id)->lockForUpdate()->firstOrFail();
+            if ($combo->da_giao || $ve->trang_thai !== 'da_thanh_toan') {
+                throw ValidationException::withMessages(['combo' => 'Combo đã giao hoặc vé không còn đủ điều kiện.']);
+            }
+            $combo->trang_thai_chuan_bi = $data['trang_thai'];
+            $combo->save();
+        }, 3);
 
-        if ($soDongCapNhat === 0) {
-            return back()->withErrors(['loi' => 'Combo này đã được đánh dấu giao trước đó.']);
-        }
-
-        return back()->with('thongbao', 'Da xac nhan giao combo cho khach.');
+        return back()->with('thongbao', 'Đã cập nhật trạng thái chuẩn bị combo.');
     }
 
     private function chiNhanhNhanVien(): ?int

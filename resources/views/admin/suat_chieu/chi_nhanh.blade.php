@@ -599,14 +599,13 @@
                                         $hienTai = \Carbon\Carbon::now('Asia/Ho_Chi_Minh');
                                         $dangChieu = $hienTai->gte($batDauSuat) && $hienTai->lte($ketThucSuat);
                                         $daChieuXong = $ketThucSuat->lt($hienTai);
-                                        $khoaSua = $dangChieu || $suatChieu->ves_count > 0;
-                                        $khoaXoa = $dangChieu || $suatChieu->ves_count > 0;
+                                        $khoaThaoTac = $hienTai->gte($batDauSuat) || $suatChieu->ves_count > 0;
                                     @endphp
                                     <tr class="{{ $daChieuXong ? 'showtime-past' : ($dangChieu ? 'showtime-current' : '') }}">
                                         <td>
                                             <div class="movie-cell">
                                                 <label class="bulk-check bulk-only">
-                                                    <input type="checkbox" value="{{ $suatChieu->id }}" data-bulk-showtime @disabled($khoaXoa)>
+                                                    <input type="checkbox" value="{{ $suatChieu->id }}" data-bulk-showtime @disabled($khoaThaoTac)>
                                                     Chọn xóa
                                                 </label>
                                                 <strong>{{ $suatChieu->phim?->ten_phim ?: 'Phim đã xóa' }}</strong>
@@ -636,7 +635,7 @@
                                         </td>
                                         <td>
                                             <div class="room-actions">
-                                                @if ($khoaSua)
+                                                @if ($khoaThaoTac)
                                                     <button class="btn btn-primary btn-disabled" type="button" disabled>Sửa</button>
                                                 @else
                                                     <a class="btn btn-primary" href="{{ route('admin.suatchieu.edit', ['suatChieu' => $suatChieu, 'chi_nhanh_id' => $chiNhanh->id, 'open_phong_id' => $phong->id, 'tu_ngay' => $tuNgay, 'den_ngay' => $denNgay, 'trang_thai_suat' => $trangThaiSuat]) }}">Sửa</a>
@@ -650,7 +649,7 @@
                                                     <input type="hidden" name="tu_ngay" value="{{ $tuNgay }}">
                                                     <input type="hidden" name="den_ngay" value="{{ $denNgay }}">
                                                     <input type="hidden" name="trang_thai_suat" value="{{ $trangThaiSuat }}">
-                                                    <button class="btn btn-danger {{ $khoaXoa ? 'btn-disabled' : '' }}" type="submit" @disabled($khoaXoa)>Xóa</button>
+                                                    <button class="btn btn-danger {{ $khoaThaoTac ? 'btn-disabled' : '' }}" type="submit" @disabled($khoaThaoTac)>Xóa</button>
                                                 </form>
                                             </div>
                                         </td>

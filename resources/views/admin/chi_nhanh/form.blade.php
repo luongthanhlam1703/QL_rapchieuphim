@@ -370,7 +370,7 @@
                             <div class="warning-room{{ ! empty($canhBao['thanh_cong']) ? ' is-success' : '' }}">
                                 <strong>{{ $canhBao['tieu_de'] }}: {{ $canhBao['phong'] }}</strong>
                                 @if (! empty($canhBao['suats']))
-                                    <span>Vì phòng còn các suất chiếu chưa qua giờ:</span>
+                                    <span>Các suất trong lịch của phòng:</span>
                                     <ul>
                                         @foreach ($canhBao['suats'] as $suat)
                                             <li>
@@ -393,7 +393,7 @@
                             </div>
                         @endforeach
                         <p class="warning-note">
-                            Muốn xóa phòng, hãy vào từng ngày suất chiếu bên trên để xóa các suất chưa qua giờ chưa phát sinh vé, hoặc chờ các suất đó qua giờ.
+                            Chỉ có thể xóa phòng khi phòng không còn suất chiếu. Chỉ suất chưa bắt đầu và chưa có vé mới có thể xóa.
                         </p>
                     </div>
                 </div>

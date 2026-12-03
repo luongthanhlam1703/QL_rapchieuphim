@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ChiNhanh;
 use App\Models\Ve;
+use App\Services\HuyVeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -52,7 +53,7 @@ class QuanLyVeController extends Controller
         return view('admin.ve.show', compact('ve'));
     }
 
-    public function huyDacCach(Request $request, Ve $ve): RedirectResponse
+    public function huyDacCach(Request $request, Ve $ve, HuyVeService $service): RedirectResponse
     {
         $data = $request->validate([
             'ly_do' => ['required', 'string', 'max:500'],
@@ -64,13 +65,21 @@ class QuanLyVeController extends Controller
             return back()->withErrors(['loi' => 'Vé này đã được hủy trước đó.']);
         }
 
-        $ve->update([
-            'trang_thai' => 'da_huy',
-            'ly_do_huy' => $data['ly_do'],
-            'huy_boi' => auth('staff')->user()->ho_ten,
-            'huy_luc' => now(),
-        ]);
+        $daThanhToan = $ve->trang_thai === 'da_thanh_toan';
+        $daHuy = \Illuminate\Support\Facades\DB::transaction(function () use ($ve, $data, $service, $daThanhToan) {
+            $daHuy = $daThanhToan ? $service->hoanTatHuy($ve, 'admin_huy', $data['ly_do'])
+                : Ve::whereKey($ve->id)->where('trang_thai', 'cho_thanh_toan')->update([
+                    'trang_thai' => 'da_huy', 'ly_do_huy' => $data['ly_do'],
+                    'huy_boi' => auth('staff')->user()->ho_ten, 'huy_luc' => now(),
+                ]);
+            if ($daHuy) {
+                app(\App\Services\NhatKyQuanTriService::class)->ghi($ve, 'huy', $ve->getAttributes(), $ve->fresh()->getAttributes());
+            }
 
-        return back()->with('thongbao', 'Đã hủy vé đặc cách.');
+            return $daHuy;
+        }, 3);
+
+        return $daHuy ? back()->with('thongbao', $daThanhToan ? 'Đã hủy vé đặc cách và tạo phiếu hoàn tiền.' : 'Đã hủy vé đặc cách.')
+            : back()->withErrors(['loi' => 'Vé đã được soát hoặc đã đổi trạng thái.']);
     }
 }

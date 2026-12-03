@@ -6,9 +6,9 @@
     @include('staff.quan_ly._menu')
 
     <div class="panel">
-        <span class="badge">Theo dõi truy cập</span>
+        <span class="mgr-badge" data-tone="info">Theo dõi truy cập</span>
         <h2>Nhật ký đăng nhập nhân viên</h2>
-        <form method="GET" action="{{ route('staff.quanly.nhatky') }}" class="actions">
+        <form method="GET" action="{{ route('staff.quanly.nhatky') }}" class="mgr-filterbar">
             <select name="nhan_vien_id">
                 <option value="">Tất cả nhân viên</option>
                 @foreach ($nhanViens as $nhanVien)
@@ -31,7 +31,7 @@
     </div>
 
     <div class="panel">
-        <table>
+        <div class="mgr-table-wrap" tabindex="0"><table class="mgr-table">
             <thead>
                 <tr>
                     <th>Thời gian</th>
@@ -49,16 +49,16 @@
                         <td>{{ $nhatKy->created_at?->format('H:i:s d/m/Y') }}</td>
                         <td>{{ $nhatKy->nhanVien?->ho_ten }}<br>{{ $nhatKy->email }}</td>
                         <td>{{ $vaiTros[$nhatKy->nhanVien?->vai_tro] ?? $nhatKy->nhanVien?->vai_tro }}</td>
-                        <td>{{ $ketQuas[$nhatKy->ket_qua] ?? $nhatKy->ket_qua }}</td>
+                        <td><span class="mgr-badge" data-tone="{{ $nhatKy->ket_qua === 'that_bai' ? 'danger' : ($nhatKy->ket_qua === 'thanh_cong' ? 'ok' : 'info') }}">{{ $ketQuas[$nhatKy->ket_qua] ?? $nhatKy->ket_qua }}</span></td>
                         <td>{{ $nhatKy->ly_do ?: '-' }}</td>
                         <td>{{ $nhatKy->ip ?: '-' }}</td>
                         <td title="{{ $nhatKy->user_agent }}">{{ \Illuminate\Support\Str::limit($nhatKy->user_agent ?: '-', 80) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7">Chưa có nhật ký phù hợp.</td></tr>
+                    <tr><td colspan="7">@include('staff.quan_ly._empty', ['message' => 'Chưa có nhật ký phù hợp.'])</td></tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
         {{ $nhatKys->links(auth('staff')->user()?->vai_tro === 'quan_ly' ? 'admin.partials.pagination' : null) }}
     </div>
 @endsection

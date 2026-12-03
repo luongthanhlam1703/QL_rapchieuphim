@@ -15,7 +15,7 @@
 .stats-filter>p { margin-top:14px; font-size:11px; }
 .stats-kpis { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; gap:16px; margin:0 0 28px; }
 .stats-kpi { padding:22px; border:1px solid var(--line); border-radius:12px; background:var(--panel-bg); min-width:0; }
-.stats-kpi-featured { border-color:#b18c3480; background:linear-gradient(120deg,#f4bd2410,transparent),var(--panel-bg); }
+.stats-kpi-featured { border-color:color-mix(in srgb,var(--primary) 50%,transparent); background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 7%,transparent),transparent),var(--panel-bg); }
 .stats-kpi-label { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--muted); font-size:12px; margin-bottom:18px; }
 .stats-kpi-label .admin-icon { color:var(--primary); width:18px; height:18px; }
 .stats-kpi>strong { display:block; font-size:clamp(21px,1.8vw,30px); font-weight:650; letter-spacing:-.7px; font-variant-numeric:tabular-nums; line-height:1.3; overflow-wrap:anywhere; }
@@ -88,7 +88,7 @@
 .stats-staff-report>summary { display:flex; align-items:center; gap:16px; padding:20px 24px; cursor:pointer; list-style:none; }
 .stats-staff-report>summary::-webkit-details-marker { display:none; }
 .stats-staff-report>summary:hover { background:var(--sidebar-soft); }
-.stats-report-icon { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; background:#f4bd2410; color:var(--primary); border:1px solid #b18c3430; border-radius:9px; }
+.stats-report-icon { display:grid; place-items:center; width:36px; height:36px; flex-shrink:0; background:color-mix(in srgb,var(--primary) 7%,transparent); color:var(--primary); border:1px solid color-mix(in srgb,var(--primary) 20%,transparent); border-radius:9px; }
 .stats-report-title { display:grid; gap:6px; flex:1; min-width:0; }
 .stats-report-title strong { font-size:13px; font-weight:600; }
 .stats-report-title small { font-size:11px; color:var(--muted); }
@@ -98,7 +98,7 @@
 .stats-staff-report[open] .stats-chevron { transform:rotate(180deg); }
 .stats-report-body { padding:0 24px 24px; }
 .stats-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-[data-admin-theme="light"] .stats-kpi-featured>strong,[data-admin-theme="light"] .stats-source>div>span { color:#805800; }
+[data-admin-theme="light"] .stats-kpi-featured>strong,[data-admin-theme="light"] .stats-source>div>span { color:var(--text); }
 @media(max-width:1250px) { .stats-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .stats-intro { align-items:start; flex-direction:column; gap:14px; } .stats-filter-fields { grid-template-columns:1fr 1fr; } .stats-filter-actions { min-height:40px; } }
 @media(max-width:1100px) { .stats-revenue-grid,.stats-annual-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:600px) {
@@ -120,3 +120,9 @@
     .stats-report-body { padding:0 14px 16px; }
     .stats-report-count { min-width:0; }
 }
+/* Native meters keep monthly bars proportional without inline styles. */
+.mgr-month-meter { display:block; width:100%; height:100%; writing-mode:vertical-lr; transform:rotate(180deg); appearance:none; border:0; background:transparent; }
+.mgr-month-meter::-webkit-meter-bar { background:var(--sidebar-soft); border:0; border-radius:5px; }
+.mgr-month-meter::-webkit-meter-optimum-value { background:var(--primary); }
+.mgr-month-meter::-moz-meter-bar { background:var(--primary); }
+.manager-shell .mgr-progress { margin:8px 0; }

@@ -15,3 +15,10 @@ Artisan::command('ve:huy-qua-han', function () {
 })->purpose('Huy cac ve online cho thanh toan da qua han giu ghe');
 
 Schedule::command('ve:huy-qua-han')->everyMinute();
+
+Artisan::command('ve:chot-huy', function () {
+    $soVe = app(\App\Services\HuyVeService::class)->chotHuyHetHan();
+    $this->info("Đã chốt hủy {$soVe} vé.");
+})->purpose('Chốt các yêu cầu trả vé đã hết 60 giây chờ xác nhận');
+
+Schedule::command('ve:chot-huy')->everyMinute();

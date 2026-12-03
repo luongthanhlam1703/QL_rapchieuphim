@@ -61,6 +61,7 @@
         gap: 6px;
     }
     .field.full { grid-column: 1 / -1; }
+    .field input[type="checkbox"] { width: auto; }
     label {
         font-weight: 800;
         font-size: 14px;
@@ -179,6 +180,13 @@
                                         <option value="{{ $value }}" @selected(old('trang_thai', $phim->trang_thai) === $value)>{{ $label }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+                            <div class="field full">
+                                <input type="hidden" name="an_khoi_danh_muc" value="0">
+                                <label>
+                                    <input type="checkbox" name="an_khoi_danh_muc" value="1" @checked(old('an_khoi_danh_muc', $phim->an_khoi_danh_muc))>
+                                    Ẩn khỏi danh mục phim
+                                </label>
                             </div>
                         </div>
                     </div>

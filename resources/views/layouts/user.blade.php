@@ -160,6 +160,7 @@
             <nav class="nav-links primary-nav">
                 <a href="{{ url('/') }}" class="{{ request()->is('/') ? 'active' : '' }}">Đặt vé phim chiếu rạp</a>
                 <a href="{{ url('/lich-chieu') }}" class="{{ request()->is('lich-chieu*') ? 'active' : '' }}">Lịch chiếu</a>
+                <a href="{{ route('baophong.create') }}" class="{{ request()->routeIs('baophong.*') ? 'active' : '' }}">Đặt bao phòng chiếu</a>
                 <div class="menu-item">
                     <a href="{{ url('/phim') }}" class="{{ request()->is('phim', 'phim/*', 'dat-ve*') ? 'active' : '' }}">Phim</a>
                     <div class="menu-dropdown">
@@ -225,6 +226,7 @@
                             </div>
                             <a href="{{ route('profile.edit') }}" class="{{ request()->is('profile*') ? 'active' : '' }}">Tài khoản</a>
                             <a href="{{ url('/ve-cua-toi') }}" class="{{ request()->is('ve-cua-toi*') ? 'active' : '' }}">Vé của tôi</a>
+                            <a href="{{ route('baophong.index') }}">Đơn bao phòng của tôi</a>
                             <a href="{{ route('profile.lichsugiaodich') }}" class="{{ request()->is('lich-su-giao-dich') ? 'active' : '' }}">Lịch sử giao dịch</a>
                             <a href="{{ url('/phim-xem-sau') }}" class="{{ request()->is('phim-xem-sau*') ? 'active' : '' }}">Xem sau</a>
 

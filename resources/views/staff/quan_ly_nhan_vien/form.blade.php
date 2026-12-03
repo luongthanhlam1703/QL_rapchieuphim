@@ -14,9 +14,9 @@
         <div class="form-heading form-wide"><h2>Thông tin nhân viên</h2><p class="muted">Quản lý thông tin tài khoản và vai trò làm việc tại chi nhánh.</p></div>
 
         @if ($errors->any() && auth('staff')->user()?->vai_tro !== 'quan_ly')
-            <div class="alert form-wide" style="margin-bottom:16px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;padding:12px;border-radius:8px">
+            <div class="mgr-notice form-wide" data-tone="danger">
                 <strong>Vui lòng kiểm tra lại thông tin.</strong>
-                <ul style="margin:8px 0 0 18px">
+                <ul class="mgr-error-list">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach

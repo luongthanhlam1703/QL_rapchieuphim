@@ -1,5 +1,7 @@
 import { createAccountNavigator, isAccountUrl } from './account-navigation.js';
 import { initAccountProfile } from './account-profile.js';
+import { initAccountBankLink } from './account-bank-link.js';
+import { initTicketCancellation } from './ticket-cancellation.js';
 
 const shell = document.getElementById('account-shell');
 if (shell) {
@@ -9,8 +11,19 @@ if (shell) {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const accountPaths = [...document.querySelectorAll('.account-nav .account-tab')].map(link => new URL(link.href).pathname);
     const isAccountDestination = url => isAccountUrl(url, location.origin, accountPaths);
-    let disposeProfile = initAccountProfile();
+    let disposeProfile = initProfilePanel();
     let panelAnimation;
+
+    function initProfilePanel() {
+        const disposeAvatar = initAccountProfile();
+        const disposeBankLink = initAccountBankLink(panel);
+        const disposeTicketCancellation = initTicketCancellation(panel);
+        return () => {
+            disposeTicketCancellation();
+            disposeBankLink();
+            disposeAvatar();
+        };
+    }
 
     function updateActiveTab(url) {
         document.querySelectorAll('.account-nav .account-tab, .account-menu-panel > a').forEach(link => {
@@ -58,7 +71,7 @@ if (shell) {
             disposeProfile();
             panelAnimation?.cancel();
             panel.replaceChildren(...page.panel.childNodes);
-            disposeProfile = initAccountProfile();
+            disposeProfile = initProfilePanel();
         },
         commitPage(page, options) {
             if (!options.popstate) {

@@ -11,11 +11,11 @@
 </div>
 <section class="panel">
     <div class="hr-page-heading"><div><h3>Theo dõi ca làm</h3><p class="muted">Giờ làm được ghi nhận khi nhân viên bấm bắt đầu và kết thúc ca, không dựa vào trạng thái online.</p></div><a class="btn" href="{{ route('staff.quanly.phanca.tuan') }}">Xem lịch tuần</a></div>
-    <form class="actions" method="GET"><label for="ngay">Ngày theo dõi</label><input id="ngay" type="date" name="ngay" value="{{ $ngay }}"><button type="submit" class="btn-primary">Xem</button></form>
-    <table><thead><tr><th>Nhân viên</th><th>Ca dự kiến</th><th>Bắt đầu thực tế</th><th>Kết thúc thực tế</th><th>Tình trạng</th></tr></thead><tbody>
+    <form class="mgr-filterbar" method="GET"><label for="ngay">Ngày theo dõi</label><input id="ngay" type="date" name="ngay" value="{{ $ngay }}"><button type="submit" class="btn-primary">Xem</button></form>
+    <div class="mgr-table-wrap" tabindex="0"><table class="mgr-table"><thead><tr><th>Nhân viên</th><th>Ca dự kiến</th><th>Bắt đầu thực tế</th><th>Kết thúc thực tế</th><th>Tình trạng</th></tr></thead><tbody>
     @forelse($phanCas as $ca)
-        <tr><td><strong>{{ $ca->nhanVien?->ho_ten }}</strong><br><span class="muted">{{ $ca->nhanVien?->email }}</span></td><td>{{ substr($ca->gio_bat_dau,0,5) }} – {{ substr($ca->gio_ket_thuc,0,5) }}</td><td>{{ $ca->bat_dau_thuc_te?->format('H:i d/m') ?: '—' }}</td><td>{{ $ca->ket_thuc_thuc_te?->format('H:i d/m') ?: '—' }}</td><td><span class="badge">{{ $ca->tinhTrang() }}</span></td></tr>
-    @empty<tr><td colspan="5">Chưa có lịch ca. Chọn “Phân ca mới” để bắt đầu sắp lịch cho nhân viên.</td></tr>@endforelse
-    </tbody></table>{{ $phanCas->links('admin.partials.pagination') }}
+        <tr><td><strong>{{ $ca->nhanVien?->ho_ten }}</strong><br><span class="muted">{{ $ca->nhanVien?->email }}</span></td><td>{{ substr($ca->gio_bat_dau,0,5) }} – {{ substr($ca->gio_ket_thuc,0,5) }}</td><td>{{ $ca->bat_dau_thuc_te?->format('H:i d/m') ?: '—' }}</td><td>{{ $ca->ket_thuc_thuc_te?->format('H:i d/m') ?: '—' }}</td><td><span class="mgr-badge" data-tone="{{ $ca->ket_thuc_thuc_te || ($ca->bat_dau_thuc_te && $ca->trongKhungGio()) ? 'ok' : ($ca->trang_thai !== 'di_lam' ? 'info' : (now()->gte($ca->ketThucDuKien()) ? 'danger' : 'warn')) }}">{{ $ca->tinhTrang() }}</span></td></tr>
+    @empty<tr><td colspan="5">@include('staff.quan_ly._empty', ['message' => 'Chưa có lịch ca. Chọn “Phân ca mới” để bắt đầu sắp lịch cho nhân viên.'])</td></tr>@endforelse
+    </tbody></table></div>{{ $phanCas->links('admin.partials.pagination') }}
 </section>
 @endsection

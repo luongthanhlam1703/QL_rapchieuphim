@@ -1,0 +1,81 @@
+.bao-phong {
+    width: min(100%, 960px);
+    margin-inline: auto;
+    display: grid;
+    gap: 18px;
+}
+
+.bao-phong .panel {
+    padding: clamp(16px, 3vw, 28px);
+}
+
+.bao-phong h1, .bao-phong h2, .bao-phong h3 {
+    margin: 0 0 12px;
+}
+
+.bao-phong dl, .bao-phong form > p {
+    margin: 0;
+}
+
+.bao-phong dt {
+    font-weight: 650;
+}
+
+.bao-phong dd {
+    margin: 3px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.bao-phong-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+    gap: 14px 20px;
+}
+
+.bao-phong form {
+    display: grid;
+    gap: 14px;
+}
+
+.bao-phong label {
+    display: grid;
+    gap: 6px;
+}
+
+.bao-phong input, .bao-phong select, .bao-phong textarea {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.bao-phong textarea {
+    resize: vertical;
+}
+
+.bao-phong .actions {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.bao-phong .thu {
+    padding-block: 12px;
+    border-top: 1px solid #ccd5e0;
+}
+
+.bao-phong .qr {
+    display: inline-block;
+    padding: 8px;
+    background: white;
+}
+
+@media print {
+    body:has(.bao-phong-bien-lai) > :not(main),
+    body:has(.bao-phong-bien-lai) main :not(.bao-phong-bien-lai, .bao-phong-bien-lai *, :has(.bao-phong-bien-lai)) {
+        display: none !important;
+    }
+    .bao-phong-bien-lai .actions { display: none !important; }
+}

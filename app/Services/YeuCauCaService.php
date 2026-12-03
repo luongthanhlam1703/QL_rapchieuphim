@@ -46,6 +46,8 @@ class YeuCauCaService
             // Lock recipients before checking overlaps, like the shift editor.
             NhanVien::whereIn('id', array_filter([$yeuCau->nhan_vien_id, $yeuCau->nhan_vien_thay_id]))->orderBy('id')->lockForUpdate()->get();
             $ca = PhanCa::lockForUpdate()->find($yeuCau->phan_ca_id);
+            $truoc = $yeuCau->only(['loai', 'nhan_vien_id', 'nhan_vien_thay_id', 'trang_thai', 'phan_hoi']);
+            $truoc['ca'] = $ca?->anhChupLich();
             if ($data['quyet_dinh'] === 'duyet') {
                 if (! $ca || $ca->anhChupLich() != $yeuCau->ca_goc || (int) $ca->chi_nhanh_id !== (int) $manager->chi_nhanh_id) {
                     throw ValidationException::withMessages(['yeu_cau' => 'Lịch ca đã thay đổi hoặc bị xóa. Hãy từ chối và yêu cầu nhân viên gửi lại.']);
@@ -64,6 +66,16 @@ class YeuCauCaService
                 }
             }
             $yeuCau->update(['trang_thai' => $data['quyet_dinh'] === 'duyet' ? 'da_duyet' : 'tu_choi', 'nguoi_duyet_id' => $manager->id, 'phan_hoi' => $data['phan_hoi'] ?? null, 'duyet_luc' => now()]);
+            $sau = $yeuCau->only(['loai', 'nhan_vien_id', 'nhan_vien_thay_id', 'trang_thai', 'phan_hoi']);
+            $sau['ca'] = $ca?->anhChupLich();
+            $sau['nguoi_xin'] = $yeuCau->nhanVien->ho_ten;
+            $sau['nguoi_thay'] = $yeuCau->nhanVienThay?->ho_ten;
+            app(NhatKyThaoTacService::class)->ghi('yeu_cau_ca.'.($data['quyet_dinh'] === 'duyet' ? 'duyet' : 'tu_choi'),
+                $yeuCau->chi_nhanh_id,
+                $manager->ho_ten.' đã '.($data['quyet_dinh'] === 'duyet' ? 'duyệt' : 'từ chối').' yêu cầu '
+                    .($yeuCau->loai === 'nghi' ? 'xin nghỉ' : 'đổi ca').' của '.$yeuCau->nhanVien->ho_ten
+                    .' ngày '.$yeuCau->ca_goc['ngay_lam'].'.',
+                ['doi_tuong' => $yeuCau, 'nhan_vien_lien_quan_id' => $yeuCau->nhan_vien_id, 'truoc' => $truoc, 'sau' => $sau]);
             $yeuCau->nhanVien->notify(new StaffNotification(['tieu_de' => 'Kết quả yêu cầu ca làm', 'noi_dung' => 'Yêu cầu ngày '.$yeuCau->ca_goc['ngay_lam'].' đã '.($data['quyet_dinh'] === 'duyet' ? 'được duyệt' : 'bị từ chối').'. '.($data['phan_hoi'] ?? ''), 'nguoi_gui' => $manager->ho_ten]));
         });
     }

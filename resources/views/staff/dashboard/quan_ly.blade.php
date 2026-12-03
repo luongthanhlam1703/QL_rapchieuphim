@@ -1,163 +1,134 @@
-@extends('layouts.staff')
-
-@section('tieu_de', 'Tổng quan quản lý chi nhánh')
-
+@extends('layouts.manager')
+@section('tieu_de', 'Tổng quan chi nhánh')
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/manager-overview.css') }}?v={{ filemtime(public_path('css/manager-overview.css')) }}">
+@endpush
 @section('noi_dung')
-    @include('staff.quan_ly._menu')
-
-    <div class="hr-page-heading"><div><h2>Không gian điều hành chi nhánh</h2><p class="muted">Quản lý nhân sự, lịch làm và các việc cần xử lý từ những mục bên dưới.</p></div></div>
-    <div class="hr-quick-actions"><a href="{{ route('staff.quanly.nhansu') }}"><strong>Nhân sự hôm nay</strong><span>Ai đang làm, ai chưa bắt đầu ca →</span></a><a href="{{ route('staff.quanly.phanca.tuan') }}"><strong>Lịch làm việc tuần</strong><span>Xem toàn bộ nhân viên và sắp lịch →</span></a><a href="{{ route('staff.quanly.yeucau.index') }}"><strong>Duyệt xin nghỉ / đổi ca</strong><span>Xử lý yêu cầu đang chờ →</span></a></div>
-
-    <div class="panel">
-        <span class="badge">Tổng quan hôm nay</span>
-        <h2>Điều hành chi nhánh ngày {{ \Carbon\Carbon::parse($homNay)->format('d/m/Y') }}</h2>
-        <p class="muted">Các số liệu chỉ tính trong chi nhánh được phân công cho quản lý.</p>
-    </div>
-
-    @if ($nhanVienTreCa->isNotEmpty())
-        <div class="panel" style="border-color:#f59e0b;background:#fffbeb">
-            <h3>Ca chưa ghi nhận bắt đầu</h3>
-            <p class="muted">Các ca đi làm đã tới giờ nhưng nhân viên chưa bấm bắt đầu ca. Xem chi tiết tại Nhân sự hôm nay.</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nhân viên</th>
-                        <th>Vai trò</th>
-                        <th>Ca làm</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($nhanVienTreCa as $nhanVien)
-                        <tr>
-                            <td>{{ $nhanVien->ho_ten }}<br>{{ $nhanVien->email }}</td>
-                            <td>{{ $vaiTros[$nhanVien->vai_tro] ?? $nhanVien->vai_tro }}</td>
-                            <td>
-                                @foreach ($nhanVien->phanCas as $ca)
-                                    {{ substr($ca->gio_bat_dau, 0, 5) }} - {{ substr($ca->gio_ket_thuc, 0, 5) }}<br>
-                                @endforeach
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
-
-    <div class="grid">
-        <div class="task"><h3>Doanh thu hôm nay</h3><p>{{ number_format($tongQuan['doanh_thu'], 0, ',', '.') }} VND<br>{{ $tongQuan['ve_da_thanh_toan'] }} vé đã bán</p></div>
-        <div class="task"><h3>Đơn quầy chờ thanh toán</h3><p>{{ $donQuayChoThanhToan }} đơn</p></div>
-        <div class="task"><h3>Vé online cần hoàn tiền</h3><p>{{ $veOnlineCanHoanTien }} vé đã hủy sau thanh toán</p></div>
-        <div class="task"><h3>Vé chưa soát</h3><p>{{ $veChuaSoatHomNay }} vé của suất hôm nay</p></div>
-        <div class="task"><h3>Combo chờ giao</h3><p>{{ $comboChoGiao }} phần</p></div>
-        <div class="task"><h3>Báo lỗi chờ xác nhận</h3><p><a href="{{ route('staff.quanly.baotri.danhsach', ['tab' => 'cho_xac_nhan']) }}">{{ $baoLoiMoi }} sự cố mới</a></p></div>
-        <div class="task"><h3>Chờ mở lại</h3><p><a href="{{ route('staff.quanly.baotri.danhsach', ['tab' => 'cho_mo_lai']) }}">{{ $baoLoiChoMoLai }} phòng/sự cố</a></p></div>
-    </div>
-
-    <div class="grid">
-        <div class="task"><h3>Dịch vụ theo nhân viên</h3><p><a href="{{ route('staff.quanly.thongke') }}">Xem chi tiết trong trang Thống kê</a></p></div>
-        <div class="task"><h3>Kỹ thuật viên theo nhân viên</h3><p><a href="{{ route('staff.quanly.thongke') }}">Xem chi tiết trong trang Thống kê</a></p></div>
-    </div>
-
-    <div class="panel">
-        <style>
-            .manager-movie-list { display: grid; gap: 10px; }
-            .manager-movie-item { border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #fff; }
-            .manager-movie-item summary { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; list-style: none; }
-            .manager-movie-item summary::-webkit-details-marker { display: none; }
-            .manager-movie-poster { width: 58px; height: 78px; border-radius: 6px; overflow: hidden; background: #111827; color: #fff; display: grid; place-items: center; text-align: center; font-size: 11px; font-weight: 800; }
-            .manager-movie-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-            .manager-movie-title { display: block; margin: 0 0 4px; font-size: 16px; }
-            .manager-movie-meta { color: #64748b; font-size: 13px; }
-            .manager-movie-count { white-space: nowrap; color: #1d4ed8; font-weight: 800; }
-            .manager-showtime-table { border-top: 1px solid #e5e7eb; padding: 0 12px 12px; }
-            @media (max-width: 640px) {
-                .manager-movie-item summary { grid-template-columns: 48px minmax(0, 1fr); }
-                .manager-movie-count { grid-column: 2; }
-                .manager-movie-poster { width: 48px; height: 66px; }
-            }
-        </style>
-
-        <h3>Suất chiếu hôm nay</h3>
-        <div class="manager-movie-list">
-            @forelse ($suatChieusHomNay->groupBy('phim_id') as $danhSachSuatTheoPhim)
-                @php
-                    $phim = $danhSachSuatTheoPhim->first()->phim;
-                    $tongVeDaBan = $danhSachSuatTheoPhim->sum('ve_da_ban');
-                @endphp
-                <details class="manager-movie-item">
-                    <summary>
-                        <span class="manager-movie-poster">
-                            @if ($phim?->poster)
-                                <img src="{{ $phim->poster }}" alt="{{ $phim->ten_phim }}">
-                            @else
-                                {{ $phim?->ten_phim ?: 'Phim' }}
-                            @endif
-                        </span>
-                        <span>
-                            <strong class="manager-movie-title">{{ $phim?->ten_phim ?: 'Không rõ phim' }}</strong>
-                            <span class="manager-movie-meta">{{ $tongVeDaBan }} vé đã bán hôm nay</span>
-                        </span>
-                        <span class="manager-movie-count">{{ $danhSachSuatTheoPhim->count() }} suất</span>
-                    </summary>
-                    <div class="manager-showtime-table">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Phòng</th>
-                                    <th>Thời gian</th>
-                                    <th>Vé đã bán / Sức chứa</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($danhSachSuatTheoPhim->sortBy('gio_bat_dau') as $suat)
-                                    <tr>
-                                        <td>{{ $suat->phongChieu?->ten_phong }}</td>
-                                        <td>{{ substr($suat->gio_bat_dau, 0, 5) }} - {{ substr($suat->gio_ket_thuc, 0, 5) }}</td>
-                                        <td>{{ $suat->ve_da_ban }} / {{ $suat->phongChieu?->ghes_count ?: $suat->phongChieu?->suc_chua }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </details>
-            @empty
-                <p class="muted">Chưa có suất chiếu hôm nay trong chi nhánh.</p>
-            @endforelse
+@php
+    $mgrPendingTotal = $yeuCauChoDuyet + $baoLoiMoi + $baoLoiChoMoLai + $soCaChuaBatDau + $baoPhongChoDuyet + $baoPhongCanDoiSoat + $chotCaChoDuyet;
+    $mgrRoomCount = $suatChieusHomNay->pluck('phong_chieu_id')->unique()->count();
+    $mgrMovieCount = $suatChieusHomNay->pluck('phim_id')->unique()->count();
+@endphp
+<div class="mgr-overview">
+    <div class="mgr-overview-toolbar">
+        <p>Theo dõi lịch chiếu, nhân sự và các việc cần xử lý.</p>
+        <div class="mgr-overview-actions">
+            <a href="{{ route('staff.quanly.phanca.tuan') }}">@include('admin.partials.icon', ['name' => 'calendar'])<span>Lịch phân ca</span></a>
+            <a href="{{ route('staff.quanly.suatchieu.themmoi') }}" class="mgr-overview-primary">@include('admin.partials.icon', ['name' => 'plus'])<span>Thêm suất chiếu</span></a>
         </div>
     </div>
 
-    <details class="panel hr-collapsible">
-        <summary>Danh sách nhân viên hôm nay <span class="muted">· Xem chi tiết</span></summary>
-        <table>
-            <thead>
-                <tr>
-                    <th>Nhân viên</th>
-                    <th>Vai trò</th>
-                    <th>Ca hôm nay</th>
-                    <th>Trạng thái</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($nhanViensHomNay as $nhanVien)
-                    <tr>
-                        <td>{{ $nhanVien->ho_ten }}<br>{{ $nhanVien->email }}</td>
-                        <td>{{ $vaiTros[$nhanVien->vai_tro] ?? $nhanVien->vai_tro }}</td>
-                        <td>
-                            @forelse ($nhanVien->phanCas as $ca)
-                                {{ substr($ca->gio_bat_dau, 0, 5) }} - {{ substr($ca->gio_ket_thuc, 0, 5) }}
-                                ({{ ['di_lam' => 'Đi làm', 'nghi' => 'Nghỉ', 'co_phep' => 'Có phép'][$ca->trang_thai] ?? $ca->trang_thai }})<br>
-                            @empty
-                                Chưa xếp ca
-                            @endforelse
-                        </td>
-                        <td>
-                            @include('staff.partials.trang_thai_dang_nhap', ['nhanVien' => $nhanVien])
-                        </td>
-                    </tr>
+    <section class="mgr-overview-priority" aria-labelledby="mgr-urgent">
+        <header class="mgr-overview-section-head">
+            <div class="mgr-overview-section-label">@include('admin.partials.icon', ['name' => 'bell'])<h2 id="mgr-urgent">Cần xử lý ngay</h2></div>
+            <span class="mgr-overview-state" data-tone="{{ $mgrPendingTotal ? 'warn' : 'ok' }}"><span class="mgr-dot" aria-hidden="true"></span>{{ $mgrPendingTotal ? $mgrPendingTotal.' mục đang chờ xử lý' : 'Không có mục chờ xử lý' }}</span>
+        </header>
+        <div class="mgr-overview-alerts">
+            @foreach ([
+                ['Yêu cầu ca chờ duyệt', $yeuCauChoDuyet, 'warn', 'users', route('staff.quanly.yeucau.index')],
+                ['Báo lỗi chờ xác nhận', $baoLoiMoi, 'danger', 'shield', route('staff.quanly.baotri.danhsach', ['tab' => 'cho_xac_nhan'])],
+                ['Chờ mở lại', $baoLoiChoMoLai, 'info', 'building', route('staff.quanly.baotri.danhsach', ['tab' => 'cho_mo_lai'])],
+                ['Ca chưa bắt đầu', $soCaChuaBatDau, 'warn', 'calendar', route('staff.quanly.nhansu')],
+                ['Đơn bao phòng mới', $baoPhongChoDuyet, 'info', 'calendar', route('staff.quanly.baophong.index', ['loc' => 'cho_duyet'])],
+                ['Bao phòng cần đối soát', $baoPhongCanDoiSoat, 'warn', 'receipt', route('staff.quanly.baophong.index', ['loc' => 'can_doi_soat'])],
+                ['Chốt ca chờ xác nhận', $chotCaChoDuyet, 'warn', 'receipt', route('staff.quanly.chotca.index', ['cho_duyet' => 1])],
+                ['Sự cố ảnh hưởng lịch trong 2 giờ tới', $suCoAnhHuong, 'danger', 'shield', route('staff.quanly.baotri.danhsach', ['tab' => 'dang_mo'])],
+            ] as [$label, $count, $tone, $icon, $url])
+                <a href="{{ $url }}" @class(['mgr-overview-alert', 'is-empty' => $count == 0]) data-tone="{{ $tone }}">
+                    <span class="mgr-overview-alert-icon">@include('admin.partials.icon', ['name' => $icon])</span>
+                    <span class="mgr-overview-alert-label"><span>{{ $label }}</span><small>{{ $count ? 'Xem và xử lý' : 'Không có việc chờ' }}</small></span>
+                    <strong>{{ number_format($count, 0, ',', '.') }}</strong><span class="mgr-overview-arrow" aria-hidden="true">›</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
+    <section aria-labelledby="mgr-today" class="mgr-overview-performance">
+        <header class="mgr-overview-section-head"><h2 id="mgr-today">Vận hành hôm nay</h2><a class="mgr-overview-text-link" href="{{ route('staff.quanly.thongke') }}">Xem báo cáo @include('admin.partials.icon', ['name' => 'external'])</a></header>
+        <div class="mgr-overview-metrics">
+            <article class="mgr-overview-revenue">
+                <span class="mgr-overview-metric-label">@include('admin.partials.icon', ['name' => 'chart']) Doanh thu hôm nay</span>
+                <strong>{{ number_format($tongQuan['doanh_thu'], 0, ',', '.') }} <small>₫</small></strong>
+                <span class="mgr-overview-metric-note">{{ number_format($tongQuan['ve_da_thanh_toan'], 0, ',', '.') }} vé đã bán</span>
+            </article>
+            @foreach ([
+                ['Đơn quầy chờ thanh toán', $donQuayChoThanhToan, 'receipt', 'Đơn chưa hoàn tất'],
+                ['Vé chưa soát', $veChuaSoatHomNay, 'ticket', 'Suất chiếu hôm nay'],
+                ['Combo chờ giao', $comboChoGiao, 'gift', 'Phần chưa giao'],
+                ['Phiếu cần hoàn tiền', $thongKeHoanTien['so_ve'], 'receipt', number_format($thongKeHoanTien['so_tien'], 0, ',', '.') . ' đ đang chờ hoàn'],
+            ] as [$label, $value, $icon, $note])
+                <article class="mgr-overview-metric"><span class="mgr-overview-metric-label">@include('admin.partials.icon', ['name' => $icon]) {{ $label }}</span><strong>{{ number_format($value, 0, ',', '.') }}</strong><span class="mgr-overview-metric-note">{{ $note }}</span></article>
+            @endforeach
+            <article class="mgr-overview-metric"><span class="mgr-overview-metric-label">@include('admin.partials.icon', ['name' => 'users']) Nhân viên đang trong ca</span><strong>{{ $soNhanVienTrongCa }} <small>/ {{ $soNhanVienCoCa }}</small></strong><span class="mgr-overview-metric-note">Đã bắt đầu / có ca</span></article>
+        </div>
+    </section>
+
+    <div class="mgr-overview-workspace">
+        <section class="mgr-overview-panel" aria-labelledby="mgr-employees">
+            <header class="mgr-overview-panel-head">
+                <div class="mgr-overview-panel-title"><span class="mgr-overview-panel-icon">@include('admin.partials.icon', ['name' => 'users'])</span><div><h2 id="mgr-employees">Nhân viên hôm nay</h2><p>{{ $nhanViensHomNay->count() }} nhân viên · {{ $soNhanVienCoCa }} người có lịch ca</p></div></div>
+                <a href="{{ route('staff.quanly.nhansu') }}" class="mgr-overview-text-link">Chi tiết <span aria-hidden="true">→</span></a>
+            </header>
+            <div class="mgr-table-wrap mgr-overview-staff-scroll" tabindex="0" role="region" aria-label="Nhân viên hôm nay">
+                <table class="mgr-table mgr-overview-staff-table">
+                    <thead><tr><th>Nhân viên</th><th>Vai trò</th><th>Ca hôm nay</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                        @forelse ($nhanViensHomNay as $nhanVien)
+                            <tr>
+                                <td><div class="mgr-overview-person"><span class="mgr-overview-avatar" aria-hidden="true">{{ mb_substr($nhanVien->ho_ten, 0, 1) }}</span><div><strong>{{ $nhanVien->ho_ten }}</strong><span class="mgr-overview-presence" data-tone="{{ $nhanVien->dangOnline() ? 'ok' : 'info' }}"><span @class(['mgr-dot', 'mgr-overview-offline' => ! $nhanVien->dangOnline()]) aria-hidden="true"></span>{{ $nhanVien->dangOnline() ? 'Online' : 'Offline' }}</span></div></div></td>
+                                <td>{{ $vaiTros[$nhanVien->vai_tro] ?? $nhanVien->vai_tro }}</td>
+                                <td>@forelse ($nhanVien->phanCas as $ca)<div class="mgr-overview-shift">{{ substr($ca->gio_bat_dau, 0, 5) }}–{{ substr($ca->gio_ket_thuc, 0, 5) }}</div>@empty <span class="mgr-overview-muted">—</span> @endforelse</td>
+                                <td>@forelse ($nhanVien->phanCas as $ca)
+                                    @include('staff.quan_ly._shift_status', ['ca' => $ca])
+                                @empty <span class="mgr-badge mgr-overview-unassigned">Chưa xếp ca</span> @endforelse</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4">@include('staff.quan_ly._empty', ['message' => 'Chưa có nhân viên vận hành đang làm trong chi nhánh.', 'hint' => 'Thêm nhân viên từ mục Hồ sơ nhân viên.'])</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <footer class="mgr-overview-panel-foot"><span><strong>{{ $soNhanVienTrongCa }}/{{ $soNhanVienCoCa }}</strong> nhân viên đang trong ca</span><a class="mgr-overview-text-link" href="{{ route('staff.quanly.phanca.tuan') }}">Phân ca <span aria-hidden="true">→</span></a></footer>
+        </section>
+
+        <section class="mgr-overview-panel" aria-labelledby="mgr-shows">
+            <header class="mgr-overview-panel-head">
+                <div class="mgr-overview-panel-title"><span class="mgr-overview-panel-icon">@include('admin.partials.icon', ['name' => 'film'])</span><div><h2 id="mgr-shows">Suất chiếu hôm nay <span class="mgr-overview-count">{{ $suatChieusHomNay->count() }}</span></h2><p>{{ $mgrMovieCount }} phim · {{ $mgrRoomCount }} phòng chiếu</p></div></div>
+                <a class="mgr-overview-icon-link" href="{{ route('staff.quanly.suatchieu.themmoi') }}" aria-label="Thêm suất chiếu" title="Thêm suất chiếu">@include('admin.partials.icon', ['name' => 'plus'])</a>
+            </header>
+            <div class="mgr-overview-schedule" tabindex="0" role="region" aria-label="Lịch suất chiếu hôm nay">
+                @forelse ($suatChieusHomNay as $suat)
+                    @php
+                        $sucChua = $suat->phongChieu?->ghes_count ?: ($suat->phongChieu?->suc_chua ?? 0);
+                        $batDau = \Carbon\Carbon::parse($suat->ngay_chieu.' '.$suat->gio_bat_dau);
+                        $ketThuc = \Carbon\Carbon::parse($suat->ngay_chieu.' '.$suat->gio_ket_thuc);
+                        if ($ketThuc->lte($batDau)) { $ketThuc->addDay(); }
+                        [$nhanSuat, $toneSuat, $stateSuat] = now()->lt($batDau) ? ['Sắp chiếu', 'info', 'upcoming'] : (now()->lte($ketThuc) ? ['Đang chiếu', 'ok', 'current'] : ['Đã kết thúc', 'info', 'past']);
+                    @endphp
+                    <article class="mgr-overview-show" data-state="{{ $stateSuat }}">
+                        <div class="mgr-overview-show-time"><strong>{{ substr($suat->gio_bat_dau, 0, 5) }}</strong><small>{{ substr($suat->gio_ket_thuc, 0, 5) }}</small></div>
+                        <div class="mgr-overview-show-body"><div class="mgr-overview-show-heading"><strong>{{ $suat->phim?->ten_phim ?: 'Không rõ phim' }}</strong><span class="mgr-badge" data-tone="{{ $toneSuat }}">{{ $nhanSuat }}</span></div><p>{{ $suat->phongChieu?->ten_phong }} · {{ $suat->dinh_dang ?: '2D' }}</p><div class="mgr-overview-capacity"><progress class="mgr-progress" value="{{ $suat->ve_da_ban }}" max="{{ max(1, $sucChua) }}" aria-label="Vé đã bán của suất {{ substr($suat->gio_bat_dau, 0, 5) }}"></progress><small>Đã bán {{ $suat->ve_da_ban }}/{{ $sucChua }}</small></div></div>
+                    </article>
                 @empty
-                    <tr><td colspan="4">Chưa có nhân viên vận hành đang làm trong chi nhánh.</td></tr>
+                    @include('staff.quan_ly._empty', ['message' => 'Chưa có suất chiếu hôm nay trong chi nhánh.', 'hint' => 'Thêm suất chiếu để bắt đầu lập lịch cho hôm nay.'])
                 @endforelse
-            </tbody>
-        </table>
-    </details>
+            </div>
+            <footer class="mgr-overview-panel-foot"><span>{{ $suatChieusHomNay->count() }} suất chiếu trong ngày</span><a class="mgr-overview-text-link" href="{{ route('staff.quanly.suatchieu.index') }}">Xem lịch chiếu <span aria-hidden="true">→</span></a></footer>
+        </section>
+    </div>
+
+    <section class="mgr-overview-panel" aria-labelledby="mgr-recent">
+        <header class="mgr-overview-panel-head">
+            <div class="mgr-overview-panel-title"><span class="mgr-overview-panel-icon">@include('admin.partials.icon', ['name' => 'receipt'])</span><div><h2 id="mgr-recent">Hoạt động gần đây</h2><p>5 hoạt động mới nhất trong chi nhánh</p></div></div>
+            <a class="mgr-overview-text-link" href="{{ route('staff.quanly.lichsu') }}">Lịch sử thay đổi <span aria-hidden="true">→</span></a>
+        </header>
+        <ul class="mgr-overview-activity">
+            @forelse ($hoatDongGanDay as $hoatDong)
+                <li><span class="mgr-overview-event-icon">@include('admin.partials.icon', ['name' => $hoatDong['loai'] === 'Truy cập' ? 'users' : 'edit'])</span><div class="mgr-overview-event-body"><strong>{{ $hoatDong['nguoi'] }}</strong><p>{{ $hoatDong['mo_ta'] }}</p></div><time datetime="{{ $hoatDong['thoi_gian']->toIso8601String() }}">{{ $hoatDong['thoi_gian']->format('H:i') }}<small>{{ $hoatDong['thoi_gian']->format('d/m/Y') }}</small></time><a class="mgr-overview-event-link" href="{{ $hoatDong['url'] }}">{{ $hoatDong['loai'] }} <span aria-hidden="true">↗</span></a></li>
+            @empty
+                <li>@include('staff.quan_ly._empty', ['message' => 'Chưa có hoạt động gần đây.', 'hint' => 'Các thay đổi và lượt truy cập mới sẽ được hiển thị ở đây.'])</li>
+            @endforelse
+        </ul>
+    </section>
+</div>
 @endsection

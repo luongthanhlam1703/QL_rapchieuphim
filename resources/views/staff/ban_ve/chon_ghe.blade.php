@@ -41,6 +41,11 @@
         <div class="booking-main">
         <div class="panel booking-seats">
             <div class="booking-section-heading"><h3><span class="booking-step">01</span> Chọn ghế</h3><span class="muted">Bấm vào ghế để chọn hoặc bỏ chọn</span></div>
+            <div class="actions">
+                <label>Số ghế thường <input id="adjacent-seat-count" type="number" min="2" max="8" value="2"></label>
+                <button id="suggest-adjacent-seats" type="button">Chọn nhóm ghế liền nhau</button>
+                <span id="adjacent-seat-result" role="status"></span>
+            </div>
             @include('staff.so_do_ghe', [
                 'phongChieu' => $suatChieu->phongChieu,
                 'gheBiKhoa' => $gheDaDat,
@@ -71,6 +76,8 @@
         <aside class="booking-sidebar" aria-label="Thông tin và tổng kết đơn hàng">
         <div class="panel booking-customer">
             <h3><span class="booking-step">02</span> Thông tin khách hàng</h3>
+            <label for="ten_khach_hang"><strong>Tên khách / tên gọi nhận đồ</strong></label>
+            <input id="ten_khach_hang" type="text" name="ten_khach_hang" maxlength="100" value="{{ old('ten_khach_hang') }}" placeholder="Ví dụ: Minh — không bắt buộc" style="width:100%;margin:8px 0 16px" autocomplete="name">
             <label for="so_dien_thoai_khach"><strong>Số điện thoại tích điểm</strong></label>
             <input id="so_dien_thoai_khach" type="text" name="so_dien_thoai_khach" value="{{ old('so_dien_thoai_khach') }}" placeholder="Khách không có tài khoản thì bỏ trống" style="width:100%;max-width:360px;margin-top:8px" autocomplete="off">
             <div id="customer-info" class="customer-hint" aria-live="polite"></div>
@@ -254,6 +261,32 @@
             };
 
             for (const input of [...seatInputs, ...comboInputs]) input.addEventListener('change', update);
+            document.getElementById('suggest-adjacent-seats').addEventListener('click', () => {
+                const count = Number(document.getElementById('adjacent-seat-count').value);
+                const result = document.getElementById('adjacent-seat-result');
+                if (!Number.isInteger(count) || count < 2 || count > 8) {
+                    result.textContent = 'Nhập số ghế từ 2 đến 8.';
+                    return;
+                }
+                const rows = [...document.querySelectorAll('.staff-seat-row')];
+                let best = null;
+                for (const row of rows) {
+                    const cells = [...row.children].slice(1);
+                    for (let start = 0; start + count <= cells.length; start++) {
+                        const seats = cells.slice(start, start + count).map(cell => cell.querySelector('input[name="ghe_ids[]"]'));
+                        if (!seats.every(input => input && !input.disabled && input.dataset.seatType === 'Ghế thường')) continue;
+                        const score = Math.abs(start + count / 2 - cells.length / 2);
+                        if (!best || score < best.score) best = { seats, score };
+                    }
+                }
+                if (!best) {
+                    result.textContent = 'Không còn nhóm ghế thường liền nhau theo số lượng đã chọn.';
+                    return;
+                }
+                for (const input of seatInputs) input.checked = best.seats.includes(input);
+                result.textContent = 'Đã chọn ' + best.seats.map(input => input.dataset.seat).join(', ') + '.';
+                update();
+            });
             for (const input of comboInputs) input.addEventListener('input', update);
             phoneInput.addEventListener('input', lookupCustomer);
             codeInput.addEventListener('focus', () => {

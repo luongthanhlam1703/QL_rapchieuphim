@@ -1,0 +1,51 @@
+.service-shell .sidebar-footer strong { color:var(--text); }
+.service-shell .service-workspace { min-width:0; }
+.service-shell .service-panel { display:grid; gap:20px; min-width:0; overflow-x:auto; }
+.service-shell .service-panel :is(h2,h3,p) { margin:0; }
+.service-shell .service-panel h2 { font-size:19px; }
+.service-shell .service-panel h3 { font-size:16px; }
+.service-shell .service-panel>.badge { justify-self:start; }
+.service-shell .service-panel p { line-height:1.8; }
+.service-shell .actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.service-shell .actions form { margin:0; }
+.service-shell .actions label { color:var(--muted); font-size:12px; }
+.service-shell .seller-filter :is(input,select) { border:1px solid var(--line); background:var(--admin-bg); color:var(--text); padding:10px 12px; border-radius:7px; font:inherit; font-size:12px; min-height:40px; }
+.service-shell .actions :is(button,a),.service-shell td button { display:inline-flex; justify-content:center; align-items:center; min-height:40px; padding:10px 16px; border:1px solid var(--line); border-radius:7px; background:var(--panel-bg); color:var(--text); font:inherit; font-size:12px; font-weight:600; text-decoration:none; cursor:pointer; }
+.service-shell .seller-filter input[type=search] { min-width:200px; }
+.service-shell :is(a,button,input,select):focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.service-shell .service-stat { display:flex; flex-direction:column-reverse; gap:10px; }
+.service-shell .service-stat>span { margin:0; }
+.service-shell .service-stat>strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.service-shell table { width:100%; border-collapse:collapse; font-size:13px; }
+.service-shell table:has(thead) { min-width:760px; }
+.service-shell :is(th,td) { padding:16px 14px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; line-height:1.7; }
+.service-shell th { color:var(--muted); font-size:11px; }
+.service-shell td form { margin:0; }
+.service-shell td button { white-space:nowrap; }
+.service-shell .cashier-notice,.service-shell .cashier-error { margin:0 0 20px; padding:14px 18px; border:1px solid var(--line); border-radius:8px; background:var(--panel-bg); color:var(--text); font-size:13px; line-height:1.8; }
+.service-shell .cashier-notice { border-color:#32b98f; }
+.service-shell .cashier-error { border-color:#ec7b85; padding-left:34px; }
+#service-live-content[aria-busy=true] { opacity:.65; pointer-events:none; }
+.service-shell .service-error { color:#ec7b85; }
+[data-admin-theme=light] .service-shell .service-error { color:#a1263e; }
+@media(max-width:600px) {
+    .service-shell .seller-filter input[type=search] { min-width:0; width:100%; }
+    .service-shell .service-panel { gap:16px; }
+}
+@media print {
+    .service-shell :is(.sidebar,.admin-topbar,dialog,.seller-menu-backdrop,.admin-skip-link),
+    .service-shell .admin-main > :not(#service-live-content),
+    .service-shell #service-live-content > :not(.service-workspace),
+    .service-shell .service-workspace > :not(.service-preparation),
+    .service-shell .service-print-action,
+    .service-shell .service-preparation :is(th,td):last-child { display:none !important; }
+    .service-shell :is(.admin-shell,.admin-workspace,.admin-main,.service-workspace) { display:block; width:auto; margin:0; padding:0; min-height:0; }
+    .service-shell .admin-main .service-preparation { display:block; width:80mm; padding:4mm; border:0 !important; }
+    .service-shell .admin-main .service-preparation :is(table,tr,th,td),
+    .service-shell .admin-main .service-preparation,
+    .service-shell { background:#fff !important; color:#000 !important; box-shadow:none !important; }
+    .service-shell .service-preparation table:has(thead) { min-width:0; }
+    .service-shell .service-preparation :is(th,td) { padding:5px; font-size:11px; }
+}
+
+.service-shell #service-new-orders[hidden] { display:none; }

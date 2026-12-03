@@ -15,6 +15,24 @@ class StaffKyThuatTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_only_technician_who_claimed_can_submit_the_repair_result(): void
+    {
+        $rap = $this->branch();
+        $phong = $this->room($rap);
+        $baoTri = $this->report($phong, null, 'Sự cố chờ nhận');
+        $baoTri->update(['trang_thai' => 'dang_xu_ly']);
+        $kyThuat = $this->staff('ky_thuat_vien', $rap->id);
+        $dongNghiep = $this->staff('ky_thuat_vien', $rap->id);
+        $url = route('staff.kythuat.trangthai', $baoTri);
+        $this->actingAs($kyThuat, 'staff')->patch($url, ['trang_thai' => 'nhan_sua'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($kyThuat->id, $baoTri->fresh()->nhan_vien_xu_ly_id);
+        $this->actingAs($dongNghiep, 'staff')->patch($url, ['trang_thai' => 'da_sua', 'ghi_chu_sua' => 'Thử ghi'])->assertSessionHasErrors('loi');
+        $this->actingAs($kyThuat, 'staff')->patchJson($url, ['trang_thai' => 'da_sua'])->assertUnprocessable()->assertJsonValidationErrors('ghi_chu_sua');
+        $this->patch($url, ['trang_thai' => 'da_sua', 'ghi_chu_sua' => 'Đã kiểm tra lại thiết bị'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('da_sua', $baoTri->fresh()->trang_thai);
+        $this->assertSame('Đã kiểm tra lại thiết bị', $baoTri->fresh()->ghi_chu_sua);
+    }
+
     public function test_technician_without_branch_is_forbidden(): void
     {
         $kyThuat = $this->staff('ky_thuat_vien');
@@ -140,7 +158,7 @@ class StaffKyThuatTest extends TestCase
         ]);
     }
 
-    public function test_manager_dashboard_shows_technician_stats_by_staff(): void
+    public function test_manager_statistics_shows_technician_stats_by_staff(): void
     {
         $chiNhanh = $this->branch();
         $phong = $this->room($chiNhanh);
@@ -154,9 +172,9 @@ class StaffKyThuatTest extends TestCase
         ]);
 
         $this->actingAs($quanLy, 'staff')
-            ->get(route('staff.quan_ly'))
+            ->get(route('staff.quanly.thongke'))
             ->assertOk()
-            ->assertSee('Kỹ thuật viên theo nhân viên')
+            ->assertSee('Kỹ thuật')
             ->assertSee('Ky Thuat Test');
     }
 

@@ -7,12 +7,14 @@ use App\Models\ComboDichVu;
 use App\Models\Ghe;
 use App\Models\SuatChieu;
 use App\Models\ThanhToanOnline;
+use App\Models\User;
 use App\Models\Ve;
 use App\Models\VeCombo;
 use App\Models\VeGiamGia;
 use App\Notifications\VeNotification;
 use App\Services\GiamGiaService;
 use App\Services\GiuGheService;
+use App\Services\HuyVeService;
 use App\Services\PaymentGatewayService;
 use App\Services\SuatChieuKhaDungService;
 use Carbon\Carbon;
@@ -21,6 +23,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -28,6 +31,7 @@ class DatVeController extends Controller
 {
     public function chonGhe(Request $request, SuatChieu $suatChieu)
     {
+        app(HuyVeService::class)->chotHuyHetHan();
         app(GiuGheService::class)->huyVeQuaHan();
 
         if ($lyDo = app(SuatChieuKhaDungService::class)->lyDoKhongTheBanOnline($suatChieu)) {
@@ -66,6 +70,7 @@ class DatVeController extends Controller
 
     public function xacNhan(Request $request, SuatChieu $suatChieu)
     {
+        app(HuyVeService::class)->chotHuyHetHan();
         app(GiuGheService::class)->huyVeQuaHan();
 
         if ($lyDo = app(SuatChieuKhaDungService::class)->lyDoKhongTheBanOnline($suatChieu)) {
@@ -170,6 +175,7 @@ class DatVeController extends Controller
 
     public function thanhToan(Request $request)
     {
+        app(HuyVeService::class)->chotHuyHetHan(auth()->id());
         app(GiuGheService::class)->huyVeQuaHan(auth()->id());
 
         $veList = $this->layVeTheoIds($request->query('ids'));
@@ -205,6 +211,7 @@ class DatVeController extends Controller
 
     public function xacNhanThanhToan(Request $request, PaymentGatewayService $paymentGateway)
     {
+        app(HuyVeService::class)->chotHuyHetHan(auth()->id());
         app(GiuGheService::class)->huyVeQuaHan(auth()->id());
 
         $request->validate([
@@ -345,6 +352,10 @@ class DatVeController extends Controller
     public function ipnThanhToan(Request $request, string $gateway, PaymentGatewayService $paymentGateway)
     {
         $duLieu = $request->query() ?: $request->all();
+        $maThamChieu = $duLieu['vnp_TxnRef'] ?? null;
+        if ($gateway === 'vnpay' && is_string($maThamChieu) && preg_match('/^BPR[A-Z0-9]{26}$/D', $maThamChieu)) {
+            return app(BaoPhongPaymentController::class)->ipn($duLieu, $paymentGateway, app(\App\Services\DatBaoPhongService::class));
+        }
         $maDon = match ($gateway) {
             'vnpay' => null,
             default => null,
@@ -439,13 +450,28 @@ class DatVeController extends Controller
 
     public function danhSachVe(Request $request)
     {
-        $request->validate(['trang_thai' => 'nullable|in:da_thanh_toan,cho_thanh_toan,da_huy']);
+        $trangThai = $request->validate([
+            'trang_thai' => 'nullable|in:da_thanh_toan,cho_thanh_toan,da_huy,hoan_tien',
+        ])['trang_thai'] ?? '';
+        app(HuyVeService::class)->chotHuyHetHan(auth()->id());
         app(GiuGheService::class)->huyVeQuaHan(auth()->id());
 
         $query = Ve::where('user_id', auth()->id());
-        $tongSoVe = (clone $query)->count();
-        $veList = $query->with('suatChieu.phim', 'suatChieu.phongChieu.chiNhanh', 'ghe')
-            ->when($request->filled('trang_thai'), fn ($query) => $query->where('trang_thai', $request->trang_thai))
+        $theoVe = fn ($q) => $q->selectRaw("COALESCE(MAX(CASE WHEN trang_thai = 'da_thanh_toan' THEN id END), MAX(id))")
+            ->groupBy('suat_chieu_id', 'nguon_dat', 'ma_dat_ve')
+            ->groupByRaw("CASE WHEN nguon_dat = 'online' AND NULLIF(ma_dat_ve, '') IS NOT NULL THEN NULL ELSE id END");
+        $tongSoVe = Ve::whereIn('id', $theoVe(clone $query))->count();
+        if ($trangThai === 'hoan_tien') {
+            $query->where(fn ($q) => $q->whereHas('phieuHoanTien')->orWhereHas('hoanTien'))
+                ->with('hoanTien:id,ve_id,so_tien');
+        } elseif ($trangThai !== '') {
+            $query->where('trang_thai', $trangThai);
+        }
+
+        if ($trangThai !== 'hoan_tien') {
+            $query = Ve::whereIn('id', $theoVe($query));
+        }
+        $veList = $query->with('suatChieu.phim', 'suatChieu.phongChieu.chiNhanh', 'ghe', 'phieuHoanTien', 'phieuHoanTienNhom')
             ->latest()
             ->orderByDesc('id')
             ->paginate(5)->withQueryString();
@@ -456,35 +482,104 @@ class DatVeController extends Controller
             ->groupBy(fn ($ve) => $ve->ma_dat_ve ?: $ve->ma_ve ?: 'VE' . $ve->id)
             ->map(fn ($ves) => $ves->pluck('id')->implode(','));
 
-        return view('dat_ve.danh_sach_ve', compact('veList', 'veChoThanhToanTheoDon', 'tongSoVe'));
+        return view('dat_ve.danh_sach_ve', compact('veList', 'veChoThanhToanTheoDon', 'tongSoVe', 'trangThai'));
     }
 
-    public function chiTietVe(Ve $ve)
+    public function chiTietVe(Ve $ve, HuyVeService $service)
     {
         if ($ve->user_id !== auth()->id()) {
             abort(403);
         }
 
+        $service->chotHuyHetHan(auth()->id());
         app(GiuGheService::class)->huyVeQuaHan(auth()->id());
         $ve->refresh();
-        $ve->load('user', 'suatChieu.phim', 'suatChieu.phongChieu.chiNhanh', 'ghe', 'veCombos.comboDichVu');
+        $ve->load('user', 'suatChieu.phim', 'suatChieu.phongChieu.chiNhanh', 'ghe', 'veCombos.comboDichVu', 'phieuHoanTien', 'phieuHoanTienNhom', 'hoanTien');
         $idsThanhToan = $ve->ma_dat_ve
             ? Ve::where('user_id', auth()->id())->where('ma_dat_ve', $ve->ma_dat_ve)->where('trang_thai', 'cho_thanh_toan')->pluck('id')->implode(',')
             : (string) $ve->id;
 
-        return view('dat_ve.chi_tiet_ve', compact('ve', 'idsThanhToan'));
+        $veConHieuLuc = $ve->nguon_dat === 'online' && $ve->trang_thai === 'da_huy'
+            ? $service->veConHieuLucCungDon($ve)
+            : null;
+
+        return view('dat_ve.chi_tiet_ve', compact('ve', 'idsThanhToan', 'veConHieuLuc'));
     }
 
-    public function huyVe(Ve $ve)
+    public function huyVe(Request $request, Ve $ve, HuyVeService $service)
     {
-        if ($ve->user_id !== auth()->id()) {
-            abort(403);
+        abort_unless($ve->user_id === auth()->id(), 403);
+        if ($ve->trang_thai === 'cho_thanh_toan') {
+            return $this->huyGiuChoCuaKhach($ve);
+        }
+        if ($loi = $service->lyDoKhongTheYeuCau($ve)) {
+            return back()->withErrors(['loi' => $loi]);
+        }
+        $data = $request->validateWithBag('traVe', [
+            'ly_do' => ['nullable', 'array', 'max:4', 'required_without:ly_do_khac'],
+            'ly_do.*' => ['string', 'distinct', Rule::in(array_keys(HuyVeService::LY_DO))],
+            'ly_do_khac' => ['nullable', 'string', 'max:300'],
+            'anh_minh_chung' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'ly_do.required_without' => 'Vui lòng chọn hoặc nhập ít nhất một lý do.',
+            'ly_do.*.in' => 'Vui lòng chọn lý do trong danh sách.',
+            'ly_do_khac.max' => 'Lý do khác tối đa 300 ký tự.',
+            'anh_minh_chung.image' => 'Tệp đính kèm phải là hình ảnh.',
+            'anh_minh_chung.mimes' => 'Chỉ nhận ảnh JPG, PNG hoặc WebP.',
+            'anh_minh_chung.max' => 'Ảnh đính kèm tối đa 5 MB.',
+        ]);
+        $lyDo = array_map(fn ($ma) => HuyVeService::LY_DO[$ma], $data['ly_do'] ?? []);
+        if (isset($data['ly_do_khac'])) {
+            $lyDo[] = 'Khác: '.$data['ly_do_khac'];
+        }
+        $anh = $request->file('anh_minh_chung')?->store('tra-ve', 'local');
+        if ($anh === false) {
+            return back()->withErrors(['anh_minh_chung' => 'Chưa lưu được ảnh, vui lòng thử lại.'], 'traVe')->withInput();
+        }
+        try {
+            $service->yeuCauHuy($ve, $request->user(), implode('; ', $lyDo), $anh);
+        } catch (\Throwable $loi) {
+            if ($anh) {
+                Storage::disk('local')->delete($anh);
+            }
+            throw $loi;
         }
 
-        if ($ve->trang_thai === 'da_huy') {
-            return back()->withErrors(['loi' => 'Vé này đã được hủy trước đó.']);
-        }
+        return redirect()->route('datve.chitietve', $ve);
+    }
 
+    public function giuVe(Ve $ve, HuyVeService $service)
+    {
+        abort_unless($ve->user_id === auth()->id(), 403);
+        $redirect = redirect()->route('datve.chitietve', $ve);
+
+        return $service->giuVe($ve) ? $redirect->with('thongbao', 'Đã giữ vé.')
+            : $redirect->withErrors(['loi' => 'Yêu cầu giữ vé đã hết hạn hoặc vé đã đổi trạng thái.']);
+    }
+
+    public function xacNhanHuy(Ve $ve, HuyVeService $service)
+    {
+        abort_unless($ve->user_id === auth()->id(), 403);
+        $redirect = redirect()->route('datve.chitietve', $ve);
+
+        return $service->xacNhanHuyNgay($ve) ? $redirect->with('thongbao', 'Đã hủy vé và tạo phiếu hoàn tiền.')
+            : $redirect->withErrors(['loi' => 'Vé đã được soát hoặc yêu cầu hủy không còn hiệu lực.']);
+    }
+
+    public function trangThaiHuy(Ve $ve, HuyVeService $service)
+    {
+        abort_unless($ve->user_id === auth()->id(), 403);
+        $service->chotHuyHetHan(auth()->id(), $ve->id);
+        $ve->refresh();
+
+        return response()->json([
+            'trang_thai' => $ve->trang_thai === 'da_huy' ? 'da_huy' : ($ve->huy_cho_xac_nhan_den ? 'cho_huy' : 'binh_thuong'),
+            'giay_con_lai' => $ve->giayChoHuyConLai(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    private function huyGiuChoCuaKhach(Ve $ve)
+    {
         if ($ve->da_soat_ve) {
             return back()->withErrors(['loi' => 'Vé đã được soát vào rạp, không thể hủy.']);
         }
@@ -494,15 +589,12 @@ class DatVeController extends Controller
             return back()->withErrors(['loi' => 'Không thể hủy vé trong vòng 2 tiếng trước giờ chiếu.']);
         }
 
-        $daThanhToanOnline = $ve->nguon_dat === 'online' && $ve->trang_thai === 'da_thanh_toan';
         $daHuy = Ve::whereKey($ve->id)
-            ->where('trang_thai', $ve->trang_thai)
+            ->where('trang_thai', 'cho_thanh_toan')
             ->where('da_soat_ve', false)
             ->update([
             'trang_thai' => 'da_huy',
-            'ly_do_huy' => $daThanhToanOnline
-                ? 'Khách hàng hủy vé sau khi thanh toán online; cần xem xét hoàn tiền.'
-                : 'Khách hàng hủy vé.',
+            'ly_do_huy' => 'Khách hàng hủy vé.',
             'huy_boi' => 'Khách hàng',
             'huy_luc' => now(),
         ]);
@@ -517,10 +609,7 @@ class DatVeController extends Controller
             'huy_ve'
         ));
 
-        return redirect()->route('datve.danhsachve')->with('thongbao',
-            $daThanhToanOnline
-                ? 'Đã hủy vé. Yêu cầu hoàn tiền cần được nhân viên xem xét; hiện chưa có chính sách hoàn tiền tự động.'
-                : 'Hủy vé thành công.');
+        return redirect()->route('datve.danhsachve')->with('thongbao', 'Hủy vé thành công.');
     }
 
     private function ganComboVaoVeDauTien(array $veList, $comboSoLuong): void
@@ -663,9 +752,10 @@ class DatVeController extends Controller
                 ->update(['trang_thai' => 'da_thanh_toan']);
 
             $tongTienVuaThanhToan = (int) $donThanhToan->tong_tien;
-            if ($tongTienVuaThanhToan > 0 && $donThanhToan->user) {
-                $donThanhToan->user->congChiTieu((int) $tongTienVuaThanhToan);
-                $donThanhToan->user->notify(new VeNotification(
+            $khach = $donThanhToan->user_id ? User::whereKey($donThanhToan->user_id)->lockForUpdate()->first() : null;
+            if ($tongTienVuaThanhToan > 0 && $khach) {
+                $khach->congChiTieu($tongTienVuaThanhToan);
+                $khach->notify(new VeNotification(
                     'Thanh toán vé thành công',
                     'Đơn ' . $donThanhToan->ma_don . ' đã thanh toán ' . number_format((int) $tongTienVuaThanhToan, 0, ',', '.') . ' đ.',
                     $veList->first(),

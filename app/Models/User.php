@@ -4,8 +4,10 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
@@ -64,6 +66,11 @@ class User extends Authenticatable
     public function ves()
     {
         return $this->hasMany(Ve::class, 'user_id');
+    }
+
+    public function bankLink(): HasOne
+    {
+        return $this->hasOne(BankLink::class);
     }
 
     public function avatarUrl(): ?string
@@ -126,22 +133,50 @@ class User extends Authenticatable
 
     public function dongBoChiTieuTuVe(): void
     {
-        $tongTien = (int) $this->ves()
-            ->where('trang_thai', 'da_thanh_toan')
-            ->sum('tong_tien');
+        $chiTieu = DB::transaction(function () {
+            $user = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $tongTien = $user->tinhChiTieuRong();
+            $duLieu = [
+                'diem_tich_luy' => $tongTien,
+                'tong_tien_da_chi' => $tongTien,
+                'cap_bac' => $user->capBacTheoChiTieu($tongTien),
+            ];
+            $user->forceFill($duLieu);
+            if ($user->isDirty()) {
+                $user->save();
+            }
 
-        if (
-            (int) $this->tong_tien_da_chi === $tongTien
-            && (int) $this->diem_tich_luy === $tongTien
-            && $this->cap_bac === $this->capBacTheoChiTieu($tongTien)
-        ) {
-            return;
-        }
+            return $duLieu;
+        }, 3);
 
-        $this->forceFill([
-            'diem_tich_luy' => $tongTien,
-            'tong_tien_da_chi' => $tongTien,
-            'cap_bac' => $this->capBacTheoChiTieu($tongTien),
-        ])->save();
+        $this->forceFill($chiTieu)->syncOriginalAttributes(array_keys($chiTieu));
+    }
+
+    private function tinhChiTieuRong(): int
+    {
+        $donDaTra = ThanhToanOnline::where('user_id', $this->id)
+            ->whereIn('trang_thai', ['da_thanh_toan', 'thanh_cong'])
+            ->get(['tong_tien', 've_ids']);
+        $veTrongDon = $donDaTra->flatMap(fn (ThanhToanOnline $don) => $don->ve_ids ?? [])->unique()->all();
+
+        $veDaTra = $this->ves()->where(function ($query) {
+            $query->where('trang_thai', 'da_thanh_toan')->orWhere(function ($query) {
+                $query->where('trang_thai', 'da_huy')->where(function ($query) {
+                    $query->whereNotNull('bill_ngay_giao_dich')->orWhereNotNull('thu_luc')
+                        ->orWhereHas('phieuHoanTien')->orWhereHas('phieuHoanTienNhom')->orWhereHas('hoanTien');
+                });
+            });
+        })->get(['id', 'nguon_dat', 'ma_dat_ve', 'tong_tien', 'bill_tong_tien']);
+
+        $taiQuay = $veDaTra->where('nguon_dat', 'truc_tiep')->sum('tong_tien');
+        $onlineCu = $veDaTra->where('nguon_dat', 'online')->whereNotIn('id', $veTrongDon)
+            ->groupBy(fn (Ve $ve) => $ve->ma_dat_ve ?: '#'.$ve->id)
+            ->sum(fn ($ves) => $ves->max('bill_tong_tien') ?? $ves->sum('tong_tien'));
+
+        $daHoan = PhieuHoanTien::where('user_id', $this->id)
+            ->where('trang_thai', 'da_hoan')->sum('so_tien_hoan');
+        $daHoanTaiQuay = HoanTienVe::whereIn('ve_id', $this->ves()->select('id'))->sum('so_tien');
+
+        return max(0, (int) ($donDaTra->sum('tong_tien') + $onlineCu + $taiQuay - $daHoan - $daHoanTaiQuay));
     }
 }

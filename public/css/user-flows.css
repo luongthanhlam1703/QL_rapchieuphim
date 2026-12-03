@@ -82,7 +82,6 @@
 .seat-page .seat-row-label { color: #9b8567; font-size: 12px; }
 .seat-page .ghe { position: relative; border: 1px solid #cfbda0; border-radius: 7px 7px 4px 4px; box-shadow: inset 0 -4px 0 #00000009; color: #715c42; }
 .seat-page .ghe.thuong { background: #ece4d5; }
-.seat-page .ghe.vip { background: #edd69b; border-color: #ccb065; color: #7e632c; }
 .seat-page .ghe.doi { background: #e8c8bd; border-color: #c69886; color: #874b40; }
 .seat-page .ghe.da_dat { background: #dedbd3; border-color: #d0cbc0; color: #a6a094; box-shadow: none; }
 .seat-page .ghe.dang_chon { background: #98262d; border-color: #98262d; color: #fff8e9; }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ThanhToanOnline;
+use App\Models\ThanhToanBaoPhong;
 use Carbon\Carbon;
 
 class PaymentGatewayService
@@ -23,7 +24,37 @@ class PaymentGatewayService
             return false;
         }
 
-        return hash_hmac('sha512', $this->taoChuoiKyVnpay($duLieu), $hashSecret) === $secureHash;
+        return is_string($secureHash) && hash_equals(
+            hash_hmac('sha512', $this->taoChuoiKyVnpay($duLieu), $hashSecret), $secureHash
+        );
+    }
+
+    public function vnpayBaoPhongSanSang(): bool
+    {
+        return (bool) (config('services.vnpay.enabled') && config('services.vnpay.tmn_code')
+            && config('services.vnpay.hash_secret') && config('services.vnpay.url'));
+    }
+
+    public function urlVnpayBaoPhong(ThanhToanBaoPhong $lenh): string
+    {
+        $params = [
+            'vnp_Version' => '2.1.0',
+            'vnp_Command' => 'pay',
+            'vnp_TmnCode' => config('services.vnpay.tmn_code'),
+            'vnp_Amount' => $lenh->so_tien * 100,
+            'vnp_CurrCode' => 'VND',
+            'vnp_TxnRef' => $lenh->ma_online,
+            'vnp_OrderInfo' => 'Thanh toan bao phong '.$lenh->datBaoPhong->ma_don,
+            'vnp_OrderType' => 'other',
+            'vnp_Locale' => 'vn',
+            'vnp_ReturnUrl' => route('baophong.payment.return'),
+            'vnp_IpAddr' => request()->ip() ?: '127.0.0.1',
+            'vnp_CreateDate' => now('Asia/Ho_Chi_Minh')->format('YmdHis'),
+            'vnp_ExpireDate' => $lenh->online_het_han->copy()->setTimezone('Asia/Ho_Chi_Minh')->format('YmdHis'),
+        ];
+        $params['vnp_SecureHash'] = hash_hmac('sha512', $this->taoChuoiKyVnpay($params), config('services.vnpay.hash_secret'));
+
+        return config('services.vnpay.url').'?'.http_build_query($params);
     }
 
     private function taoUrlVnpay(ThanhToanOnline $donThanhToan): string
@@ -71,7 +102,7 @@ class PaymentGatewayService
 
         $hashParts = [];
         foreach ($params as $key => $value) {
-            if ($value === null || $value === '' || ! str_starts_with($key, 'vnp_')) {
+            if (! is_scalar($value) || $value === '' || ! str_starts_with($key, 'vnp_')) {
                 continue;
             }
 

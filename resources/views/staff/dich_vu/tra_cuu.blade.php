@@ -1,83 +1,75 @@
-@extends('layouts.staff')
+@extends('layouts.seller', ['isService' => true])
 
-@section('tieu_de', 'Tra cuu combo theo ma ve')
+@section('tieu_de', 'Tra cứu combo theo mã vé')
 
 @section('noi_dung')
-    <div class="panel">
-        <span class="badge">Tra cuu combo</span>
-        <h2>Nhap ma ve, email hoac so dien thoai</h2>
-        <form method="GET" action="{{ url('/staff/dich-vu/tra-cuu') }}" class="actions">
-            <input type="text" name="ma_ve" value="{{ request('ma_ve') }}" placeholder="Ma ve / email / so dien thoai" autofocus>
-            <button class="btn-primary" type="submit">Kiem tra</button>
-            <a href="{{ url('/staff/dich-vu') }}">Danh sach combo</a>
+    <div class="seller-workspace service-workspace">
+    <div class="panel service-panel">
+        <span class="badge warning">Tra cứu combo</span>
+        <h2>Nhập mã đơn, mã vé, email hoặc số điện thoại</h2>
+        <p class="muted">Ưu tiên mã vé để xác định đúng combo. Tra bằng email/SĐT hiện chỉ hiển thị vé phù hợp mới nhất.</p>
+        <form method="GET" action="{{ url('/staff/dich-vu/tra-cuu') }}" class="actions seller-filter">
+            <input type="search" aria-label="Mã đơn, mã vé, email hoặc số điện thoại" name="ma_ve" value="{{ request('ma_ve') }}" placeholder="Mã đơn / mã vé / email / số điện thoại">
+            <button class="btn-primary" type="submit">Kiểm tra</button>
+            <a href="{{ url('/staff/dich-vu') }}">Danh sách combo</a>
         </form>
     </div>
 
     @if (request('ma_ve') && ! $ve)
-        <div class="panel">
-            <h3>Khong tim thay ve</h3>
-            <p class="muted">Kiem tra lai ma ve, email hoac so dien thoai khach da nhap khi thanh toan.</p>
+        <div class="panel service-panel">
+            <h3>Không tìm thấy vé</h3>
+            <p class="muted">Kiểm tra lại mã đơn, mã vé, email hoặc số điện thoại đã dùng khi thanh toán. Chỉ tra cứu vé đã thanh toán có combo thuộc chi nhánh của bạn.</p>
         </div>
     @endif
 
     @if ($ve)
-        <div class="panel">
-            <span class="badge">{{ $ve->trang_thai }}</span>
-            <h2>Ma ve: {{ $ve->ma_ve }}</h2>
+        <div class="panel service-panel">
+            <span class="badge success">Đã thanh toán</span>
+            <h2>Mã vé: {{ $ve->ma_ve }}</h2>
             <table>
                 <tr>
-                    <th>Khach</th>
+                    <th>Khách</th>
                     <td>
-                        @if ($ve->user)
-                            {{ $ve->user->name }} - {{ $ve->user->email }}
-                            @if ($ve->user->so_dien_thoai)
-                                - {{ $ve->user->so_dien_thoai }}
-                            @endif
-                        @elseif ($ve->khach_email || $ve->khach_so_dien_thoai)
-                            {{ $ve->khach_ten ?: 'Khach vang lai' }}<br>
-                            {{ $ve->khach_email ?: 'Chua co email' }} - {{ $ve->khach_so_dien_thoai ?: 'Chua co SDT' }}
-                        @else
-                            Khach tai quay
-                        @endif
+                        {{ $ve->khach_ten ?: $ve->bill_ten_khach ?: $ve->user?->name ?: 'Khách tại quầy' }}
                     </td>
                 </tr>
                 <tr><th>Phim</th><td>{{ $ve->suatChieu->phim->ten_phim }}</td></tr>
-                <tr><th>Phong/Ghe</th><td>{{ $ve->suatChieu->phongChieu->ten_phong }} - {{ $ve->ghe->ky_hieu_ghe }}</td></tr>
-                <tr><th>Chi nhanh</th><td>{{ $ve->suatChieu->phongChieu->chiNhanh->ten_chi_nhanh }}</td></tr>
+                <tr><th>Phòng / Ghế</th><td>{{ $ve->suatChieu->phongChieu->ten_phong }} - {{ $veList->pluck('ghe.ky_hieu_ghe')->join(', ') }}</td></tr>
+                <tr><th>Chi nhánh</th><td>{{ $ve->suatChieu->phongChieu->chiNhanh->ten_chi_nhanh }}</td></tr>
             </table>
         </div>
 
-        <div class="panel">
-            <h3>Combo cua ve</h3>
-            @if ($ve->veCombos->isEmpty())
-                <p>Ve nay khong mua combo.</p>
+        <div class="panel service-panel service-preparation">
+            <p><strong>{{ $ve->khach_ten ?: $ve->bill_ten_khach ?: 'Khách tại quầy' }}</strong></p>
+            <div class="actions service-print-action"><button class="btn-primary" type="button" onclick="window.print()">In phiếu chuẩn bị</button></div>
+            <h3>Combo của đơn {{ $ve->ma_dat_ve ?: $ve->ma_ve }}</h3>
+            @if ($veList->flatMap(fn ($ticket) => $ticket->veCombos)->isEmpty())
+                <p>Vé này không mua combo.</p>
             @elseif ($ve->trang_thai !== 'da_thanh_toan')
-                <p style="color:#b91c1c"><strong>Khong giao combo:</strong> Ve chua thanh toan hoac da huy.</p>
+                <p class="service-error"><strong>Không giao combo:</strong> Vé chưa thanh toán hoặc đã hủy.</p>
             @endif
 
-            @if ($ve->veCombos->isNotEmpty())
+            @if ($veList->flatMap(fn ($ticket) => $ticket->veCombos)->isNotEmpty())
+                <form method="POST" action="{{ route('staff.dichvu.giaonhieu', $ve) }}">
+                    @csrf
                 <table>
                     <thead>
                         <tr>
                             <th>Combo</th>
-                            <th>So luong</th>
-                            <th>Trang thai</th>
-                            <th>Thao tac</th>
+                            <th>Số lượng</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($ve->veCombos as $veCombo)
+                        @foreach ($veList->flatMap(fn ($ticket) => $ticket->veCombos) as $veCombo)
                             <tr>
                                 <td>{{ $veCombo->comboDichVu->ten_combo }}</td>
                                 <td>{{ $veCombo->so_luong }}</td>
-                                <td>{{ $veCombo->da_giao ? 'Da giao' : 'Chua giao' }}</td>
+                                <td><span class="badge {{ $veCombo->da_giao ? 'success' : 'warning' }}">{{ $veCombo->da_giao ? 'Đã giao' : (\App\Models\VeCombo::TRANG_THAI_CHUAN_BI[$veCombo->trang_thai_chuan_bi] ?? 'Chưa giao') }}</span></td>
                                 <td>
                                     @if ($ve->trang_thai === 'da_thanh_toan' && ! $veCombo->da_giao)
-                                        <form method="POST" action="{{ route('staff.dichvu.giao', $veCombo) }}" onsubmit="return confirm('Xac nhan da giao combo nay?')">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button class="btn-primary" type="submit">Da giao</button>
-                                        </form>
+                                        <label><input type="checkbox" name="combo[]" value="{{ $veCombo->id }}"> Chọn giao</label>
                                     @else
                                         -
                                     @endif
@@ -86,7 +78,12 @@
                         @endforeach
                     </tbody>
                 </table>
+                    @if ($veList->flatMap(fn ($ticket) => $ticket->veCombos)->contains('da_giao', false))
+                        <button class="btn-primary" type="submit">Xác nhận giao các món đã chọn</button>
+                    @endif
+                </form>
             @endif
         </div>
     @endif
+    </div>
 @endsection

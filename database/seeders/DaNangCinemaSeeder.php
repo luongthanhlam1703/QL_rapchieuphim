@@ -67,8 +67,8 @@ class DaNangCinemaSeeder extends Seeder
                             Ghe::create([
                                 'phong_chieu_id' => $room->id,
                                 'ky_hieu_ghe' => $row . $seat,
-                                'loai_ghe' => $row === 'E' ? 'vip' : 'thuong',
-                                'gia_them' => $row === 'E' ? 20000 : 0,
+                                'loai_ghe' => 'thuong',
+                                'gia_them' => 0,
                             ]);
                         }
                     }

@@ -35,6 +35,11 @@ class PhongChieu extends Model
         return $this->hasMany(SuatChieu::class, 'phong_chieu_id');
     }
 
+    public function datBaoPhongs()
+    {
+        return $this->hasMany(DatBaoPhong::class, 'phong_chieu_id');
+    }
+
     public function baoTris()
     {
         return $this->hasMany(BaoTri::class, 'phong_chieu_id');

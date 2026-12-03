@@ -37,7 +37,7 @@
 
                             <div class="profile-field">
                                 <label for="email">Email</label>
-                                <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" required autocomplete="email">
+                                @include('profile.partials.private-contact', ['field' => 'email', 'type' => 'email', 'label' => 'email', 'value' => old('email', $user->email)])
                                 @error('email')
                                     <div class="profile-error">{{ $message }}</div>
                                 @enderror
@@ -45,7 +45,7 @@
 
                             <div class="profile-field">
                                 <label for="so_dien_thoai">Số điện thoại</label>
-                                <input id="so_dien_thoai" name="so_dien_thoai" type="text" value="{{ old('so_dien_thoai', $user->so_dien_thoai) }}" placeholder="Số điện thoại" autocomplete="tel">
+                                @include('profile.partials.private-contact', ['field' => 'so_dien_thoai', 'type' => 'tel', 'label' => 'số điện thoại', 'value' => old('so_dien_thoai', $user->so_dien_thoai)])
                                 @error('so_dien_thoai')
                                     <div class="profile-error">{{ $message }}</div>
                                 @enderror
@@ -55,10 +55,18 @@
 
                         <div class="profile-actions">
                             <button class="btn btn-primary" type="submit">Cập nhật</button>
+                            <button class="btn" id="bank-link-open" type="button" aria-haspopup="dialog" aria-controls="bank-link-dialog">
+                                {{ $bankLink?->bank_name ? 'Đổi ngân hàng / ví điện tử' : 'Cài đặt ngân hàng / ví điện tử' }}
+                            </button>
                             @if (session('status') === 'profile-updated')
                                 <span class="profile-saved">Đã cập nhật.</span>
                             @endif
                         </div>
+                        <p id="bank-link-summary" class="bank-link-summary" role="status" @if (! $bankLink?->bank_name) hidden @endif>
+                            @if ($bankLink?->bank_name)
+                                Đã liên kết demo · {{ $bankLink->bank_name }} · {{ $bankLink->maskedAccountNumber() }}
+                            @endif
+                        </p>
                     </div>
 
                     <div class="avatar-uploader">
@@ -140,6 +148,8 @@
         </section>
 
     </div>
+
+    @include('profile.partials.bank-link')
 
     <div id="avatar-crop-modal" class="crop-modal" aria-hidden="true">
         <div class="crop-dialog" role="dialog" aria-modal="true" aria-labelledby="avatar-crop-title">

@@ -71,23 +71,22 @@ if ($missing.Count -gt 0) {
     [System.IO.File]::AppendAllText($ignorePath, "`r`n" + ($missing -join "`r`n") + "`r`n", $utf8)
 }
 
-$changed = Read-Git 'diff --name-only --no-renames -z HEAD --' $repo
-$untracked = Read-Git 'ls-files --others --exclude-standard -z --' $repo
-$paths = @((($changed + $untracked) -split "`0") |
+if ($env:CINEVIET_UPDATE_MANIFEST) {
+    $candidates = [System.IO.File]::ReadAllLines($env:CINEVIET_UPDATE_MANIFEST, $utf8)
+} else {
+    $changed = Read-Git 'diff --name-only --no-renames -z HEAD --' $repo
+    $untracked = Read-Git 'ls-files --others --exclude-standard -z --' $repo
+    $candidates = ($changed + $untracked) -split "`0"
+}
+$paths = @($candidates |
     Where-Object { $_ -and -not (Test-Excluded $_) -and $_ -ne 'UPDATE_NOTES.md' } |
     Sort-Object -Unique)
 
 $zipPath = Join-Path $repo 'update.zip'
 $tempRoot = [System.IO.Path]::GetFullPath($env:TEMP)
-$stage = Get-SafePath $tempRoot 'update_stage'
+$stage = Get-SafePath $tempRoot ('cineviet_update_' + [Guid]::NewGuid().ToString('N'))
 if ((Split-Path -Parent $stage) -ne $tempRoot.TrimEnd('\', '/')) { throw 'Unexpected staging directory.' }
 Assert-NoReparsePoint $stage $tempRoot
-if (Test-Path -LiteralPath $stage) {
-    $links = @(Get-ChildItem -LiteralPath $stage -Recurse -Force |
-        Where-Object { $_.Attributes -band [System.IO.FileAttributes]::ReparsePoint })
-    if ($links.Count -gt 0) { throw 'Staging directory contains links; clean it manually before running.' }
-    Remove-Item -LiteralPath $stage -Recurse -Force
-}
 # Remove stale output even when this run has no changes.
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 if ($paths.Count -eq 0) {
@@ -170,4 +169,6 @@ try {
 } catch {
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
     throw
+} finally {
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 }

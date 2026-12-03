@@ -1,9 +1,14 @@
-@extends('layouts.staff')
+@extends('layouts.seller', ['isCashier' => true])
 
 @section('tieu_de', 'Chi tiết đơn thanh toán')
 
 @section('noi_dung')
-    <div class="workflow">
+    @php
+        $veIn = $veList->where('trang_thai', 'da_thanh_toan');
+        $coTheIn = $ve->nguon_dat === 'truc_tiep' && $veIn->isNotEmpty();
+        $phieuHoan = $ve->phieuHoanTienNhom ?? $ve->phieuHoanTien;
+    @endphp
+    <div class="workflow seller-workspace cashier-workspace cashier-detail">
     <div class="panel">
         <span class="badge">{{ $ve->nguon_dat === 'online' ? 'Thanh toán online' : 'Thanh toán tại quầy' }}</span>
         <h2>Mã đơn hàng: {{ $maDon }}</h2>
@@ -13,11 +18,22 @@
                 : 'Kiểm tra thông tin, thu tiền của khách rồi xác nhận thanh toán toàn bộ đơn.' }}
         </p>
         @if ($canXemXetHoan)
-            <div class="work-alert" role="alert">Đơn có vé online đã thanh toán rồi bị hủy. Cần đối chiếu yêu cầu hoàn tiền; hiện hệ thống chưa tự động hoàn tiền.</div>
+            <div class="work-alert" role="alert">Đơn có phiếu cần hoàn tiền. <a href="{{ route('staff.thungan.hoantien.index') }}">Mở hàng đợi hoàn tiền</a>.</div>
         @endif
     </div>
 
-    <div class="panel">
+    @if ($coTheIn)
+        <section class="panel cashier-ticket-section" aria-labelledby="cashier-ticket-title" id="ve-da-thanh-toan" data-auto-print="{{ session('in_ve_tu_dong') ? 'true' : 'false' }}">
+            <div class="cashier-ticket-heading">
+                <div><h2 id="cashier-ticket-title">Vé đã thanh toán</h2><p class="muted">Mỗi ghế có một mã QR để soát vé vào rạp.</p></div>
+                <div class="actions"><button class="btn-primary" type="button" onclick="window.print()">In vé</button></div>
+            </div>
+            <div class="cashier-ticket-list">@include('staff.thu_ngan._ve_in', ['veIn' => $veIn])</div>
+        </section>
+    @endif
+
+    <div class="panel cashier-order-summary">
+        <h3>Thông tin đơn hàng</h3>
         <table>
             <tr><th>Phim</th><td>{{ $ve->suatChieu->phim->ten_phim }}</td></tr>
             <tr><th>Nguồn đặt</th><td>{{ $ve->nguon_dat === 'online' ? 'Online' : 'Tại quầy' }}</td></tr>
@@ -25,12 +41,16 @@
             <tr><th>Phòng</th><td>{{ $ve->suatChieu->phongChieu->ten_phong }}</td></tr>
             <tr><th>Ghế</th><td>{{ $veList->pluck('ghe.ky_hieu_ghe')->filter()->join(', ') }}</td></tr>
             <tr><th>Suất chiếu</th><td>{{ \Carbon\Carbon::parse($ve->suatChieu->ngay_chieu)->format('d/m/Y') }} {{ $ve->suatChieu->gio_bat_dau }}</td></tr>
+            <tr><th>Tên khách nhận đồ</th><td>{{ $ve->khach_ten ?: $ve->bill_ten_khach ?: 'Khách tại quầy' }}</td></tr>
             <tr><th>Số điện thoại</th><td>{{ $ve->so_dien_thoai_khach ?: ($ve->khach_so_dien_thoai ?: 'Không nhập') }}</td></tr>
             <tr><th>Tài khoản</th><td>{{ $ve->user ? ($ve->user->username ?? $ve->user->name) : 'Khách vãng lai' }}</td></tr>
-            <tr><th>Tổng tiền</th><td><strong>{{ number_format($veList->sum('tong_tien'), 0, ',', '.') }} VND</strong></td></tr>
-            <tr><th>Trạng thái</th><td>
-                @if ($ve->trang_thai === 'da_huy' && $ve->nguon_dat === 'online' && $ve->bill_ngay_giao_dich)
-                    Đã hủy sau thanh toán - cần xem xét hoàn tiền
+            <tr><th>Tổng tiền đơn ban đầu</th><td><strong>{{ number_format($veList->sum('tong_tien'), 0, ',', '.') }} VND</strong></td></tr>
+            <tr><th>Đã hoàn tại quầy</th><td>{{ number_format($veList->sum(fn ($ticket) => $ticket->hoanTien?->so_tien ?? 0), 0, ',', '.') }} đ</td></tr>
+            <tr><th>Trạng thái vé đang xem</th><td>
+                @if ($ve->hoanTien)
+                    Đã hoàn tiền tại quầy — QR không còn hiệu lực
+                @elseif ($phieuHoan)
+                    Đã hủy · Hoàn tiền: {{ $phieuHoan->tenTrangThai() }}
                 @elseif ($ve->trang_thai === 'da_huy')
                     Đã hủy
                 @elseif ($ve->nguon_dat === 'online' && $thanhToanOnline)
@@ -55,19 +75,22 @@
         ])
     </div>
 
-    <div class="panel work-table">
+    <div class="panel cashier-detail-table">
         <h3>Mã vé riêng trong đơn</h3>
         <table>
             <thead><tr><th>Ghế</th><th>Mã vé</th><th>Thành tiền</th><th>Trạng thái</th><th>Soát lúc</th><th>Hủy lúc / lý do</th></tr></thead>
             <tbody>
                 @foreach ($veList as $item)
+                    @php($phieuCuaGhe = $item->phieuHoanTienNhom ?? $item->phieuHoanTien)
                     <tr>
                         <td>{{ $item->ghe?->ky_hieu_ghe }}</td>
                         <td>{{ $item->ma_ve }}</td>
                         <td>{{ number_format($item->tong_tien, 0, ',', '.') }} VND</td>
                         <td>
-                            @if ($item->trang_thai === 'da_huy' && $item->nguon_dat === 'online' && $item->bill_ngay_giao_dich)
-                                <span class="badge danger">Cần xem xét hoàn tiền</span>
+                            @if ($item->hoanTien)
+                                <span class="badge danger">Đã hoàn {{ number_format($item->hoanTien->so_tien, 0, ',', '.') }} đ</span>
+                            @elseif ($phieuCuaGhe)
+                                <span class="badge">{{ $phieuCuaGhe->tenTrangThai() }}</span>
                             @elseif ($item->trang_thai === 'da_huy')
                                 <span class="badge danger">Đã hủy</span>
                             @elseif ($item->da_soat_ve)
@@ -92,9 +115,9 @@
 
     @if ($veList->flatMap(fn ($item) => $item->veCombos)->isNotEmpty())
         <div class="panel">
-            <h3>Combo dich vu</h3>
+            <h3>Combo dịch vụ</h3>
             <table>
-                <thead><tr><th>Combo</th><th>So luong</th><th>Thanh tien</th></tr></thead>
+                <thead><tr><th>Combo</th><th>Số lượng</th><th>Thành tiền</th></tr></thead>
                 <tbody>
                     @foreach ($veList->flatMap(fn ($item) => $item->veCombos) as $veCombo)
                         <tr>
@@ -108,20 +131,22 @@
         </div>
     @endif
 
+    @include('staff.thu_ngan._hoan_tien')
+
     <div class="actions">
         @if ($ve->nguon_dat === 'truc_tiep' && $ve->trang_thai === 'cho_thanh_toan')
             <form method="POST" action="{{ route('staff.thungan.xacnhan', $ve) }}">
                 @csrf
                 <button class="btn-primary" type="submit">Xác nhận thanh toán và in vé</button>
             </form>
-            <form method="POST" action="{{ route('staff.thungan.huy', $ve) }}" onsubmit="return confirm('Huy ve cho thanh toan nay?')">
+            <form method="POST" action="{{ route('staff.thungan.huy', $ve) }}" onsubmit="return confirm('Hủy đơn chờ thanh toán này?')">
                 @csrf
                 <button class="btn-danger" type="submit">Hủy đơn</button>
             </form>
-        @elseif ($ve->nguon_dat === 'truc_tiep' && $ve->trang_thai === 'da_thanh_toan')
-            <a class="btn-primary" href="{{ route('staff.thungan.inve', $ve) }}">In lại vé</a>
+        @elseif ($coTheIn)
+            <button class="btn-primary" type="button" onclick="window.print()">In lại vé</button>
         @endif
-        <a href="{{ route('staff.thungan.index', ['tab' => $canXemXetHoan ? 'can_hoan_tien' : ($ve->trang_thai === 'cho_thanh_toan' ? 'cho_xu_ly' : 'hoan_tat')]) }}">Quay lại danh sách</a>
+        <a href="{{ $canXemXetHoan ? route('staff.thungan.hoantien.index') : route('staff.thungan.index', ['tab' => $ve->trang_thai === 'cho_thanh_toan' ? 'cho_xu_ly' : 'hoan_tat']) }}">Quay lại danh sách</a>
     </div>
     </div>
 @endsection

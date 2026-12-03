@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 class QuanLyBaoTriController extends Controller
 {
     private array $tabs = [
+        'dang_mo' => ['label' => 'Tất cả sự cố mở', 'trang_thai' => ['moi', 'dang_xu_ly', 'da_sua']],
         'cho_xac_nhan' => ['label' => 'Chờ xác nhận', 'trang_thai' => ['moi']],
         'dang_xu_ly' => ['label' => 'Đang xử lý', 'trang_thai' => ['dang_xu_ly']],
         'cho_mo_lai' => ['label' => 'Chờ mở lại', 'trang_thai' => ['da_sua']],

@@ -6,9 +6,11 @@ use App\Models\BaoTri;
 use App\Models\ChiNhanh;
 use App\Models\NhanVien;
 use App\Models\Phim;
+use App\Models\PhieuHoanTien;
 use App\Models\ThanhToanOnline;
 use App\Models\Ve;
 use App\Models\VeCombo;
+use App\Models\HoanTienTaiQuay;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -166,16 +168,14 @@ class ThongKeService
 
     public function tienChoHoanTra(?int $chiNhanhId = null, ?string $tuNgay = null, ?string $denNgay = null): array
     {
-        $query = $this->veQuery($chiNhanhId)
-            ->where('nguon_dat', 'online')
-            ->where('trang_thai', 'da_huy')
-            ->whereNotNull('bill_ngay_giao_dich')
-            ->when($tuNgay, fn ($query) => $query->whereDate('huy_luc', '>=', Carbon::parse($tuNgay)->toDateString()))
-            ->when($denNgay, fn ($query) => $query->whereDate('huy_luc', '<=', Carbon::parse($denNgay)->toDateString()));
+        $query = PhieuHoanTien::canXuLy()
+            ->when($chiNhanhId !== null, fn ($q) => $q->where('chi_nhanh_id', $chiNhanhId))
+            ->when($tuNgay, fn ($q) => $q->whereDate('created_at', '>=', $tuNgay))
+            ->when($denNgay, fn ($q) => $q->whereDate('created_at', '<=', $denNgay));
 
         return [
             'so_ve' => (clone $query)->count(),
-            'so_tien' => (int) (clone $query)->sum('tong_tien'),
+            'so_tien' => (int) (clone $query)->sum('so_tien_hoan'),
         ];
     }
 
@@ -215,16 +215,21 @@ class ThongKeService
     {
         $query = $this->veQuery($chiNhanhId)
             ->whereNotNull('ve.thu_boi_id')
-            ->where('ve.trang_thai', 'da_thanh_toan')
+            ->where(fn ($query) => $query->where('ve.trang_thai', 'da_thanh_toan')->orWhereHas('hoanTien'))
             ->when($nhanVienId, fn ($query) => $query->where('ve.thu_boi_id', $nhanVienId))
             ->when($tuNgay, fn ($query) => $query->whereDate('ve.thu_luc', '>=', Carbon::parse($tuNgay)->toDateString()))
             ->when($denNgay, fn ($query) => $query->whereDate('ve.thu_luc', '<=', Carbon::parse($denNgay)->toDateString()));
 
         if ($nhanVienId) {
+            $hoan = (int) HoanTienTaiQuay::where('nhan_vien_id', $nhanVienId)
+                ->when($chiNhanhId, fn ($query) => $query->where('chi_nhanh_id', $chiNhanhId))
+                ->when($tuNgay, fn ($query) => $query->whereDate('created_at', '>=', Carbon::parse($tuNgay)->toDateString()))
+                ->when($denNgay, fn ($query) => $query->whereDate('created_at', '<=', Carbon::parse($denNgay)->toDateString()))->sum('so_tien');
+            $gross = (int) (clone $query)->sum('tong_tien');
             return [
                 'so_don_da_xac_nhan' => (clone $query)->count(DB::raw('DISTINCT COALESCE(ma_dat_ve, ma_ve)')),
                 'so_ve' => (clone $query)->count(),
-                'tien_da_thu' => (int) (clone $query)->sum('tong_tien'),
+                'tien_da_thu' => $gross, 'tien_da_hoan' => $hoan, 'tien_thuan' => $gross - $hoan,
             ];
         }
 

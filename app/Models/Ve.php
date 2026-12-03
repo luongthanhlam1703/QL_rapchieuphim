@@ -8,6 +8,8 @@ class Ve extends Model
 {
     protected $table = 've';
 
+    protected $hidden = ['huy_du_lieu_cho'];
+
     protected $fillable = [
         'user_id',
         'guest_session_id',
@@ -49,6 +51,8 @@ class Ve extends Model
         'ly_do_huy',
         'huy_boi',
         'huy_luc',
+        'huy_cho_xac_nhan_den',
+        'huy_du_lieu_cho',
         'ban_boi_id',
         'thu_boi_id',
         'thu_luc',
@@ -60,10 +64,29 @@ class Ve extends Model
         'bill_ngay_chieu' => 'date',
         'bill_ngay_giao_dich' => 'datetime',
         'huy_luc' => 'datetime',
+        'huy_cho_xac_nhan_den' => 'datetime',
+        'huy_du_lieu_cho' => 'array',
         'thu_luc' => 'datetime',
         'da_soat_ve' => 'boolean',
         'soat_luc' => 'datetime',
     ];
+
+    public function hoanTien() { return $this->hasOne(HoanTienVe::class); }
+
+    public function phieuHoanTien()
+    {
+        return $this->hasOne(PhieuHoanTien::class);
+    }
+
+    public function phieuHoanTienNhom()
+    {
+        return $this->belongsTo(PhieuHoanTien::class, 'phieu_hoan_tien_nhom_id');
+    }
+
+    public function giayChoHuyConLai(): int
+    {
+        return max(0, ($this->huy_cho_xac_nhan_den?->getTimestamp() ?? 0) - now()->getTimestamp());
+    }
 
     public function user()
     {

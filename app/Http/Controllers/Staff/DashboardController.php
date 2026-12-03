@@ -4,10 +4,16 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\BaoTri;
+use App\Models\ChiNhanh;
+use App\Models\DatBaoPhong;
 use App\Models\NhanVien;
+use App\Models\PhanCa;
+use App\Models\NhatKyDangNhap;
+use App\Models\NhatKyThaoTac;
 use App\Models\SuatChieu;
 use App\Models\Ve;
 use App\Models\VeCombo;
+use App\Models\YeuCauCa;
 use App\Services\ThongKeService;
 use Illuminate\Http\Request;
 
@@ -31,6 +37,20 @@ class DashboardController extends Controller
         $doanhThuTheoNgay = $thongKeService->doanhThuTheoNgay(null, $tuNgay, $denNgay);
         $doanhThuTheoThang = $thongKeService->doanhThuTheoThang(null, $nam);
         $doanhThuTheoNguon = $thongKeService->doanhThuTheoNguon(null, $tuNgay, $denNgay);
+        $lichTheoRap = SuatChieu::with(['phongChieu' => fn ($q) => $q->withCount('ghes')])
+            ->withCount(['ves as da_ban' => fn ($q) => $q->where('trang_thai', 'da_thanh_toan')])
+            ->whereBetween('ngay_chieu', [$tuNgay, $denNgay])->get()->groupBy(fn ($suat) => $suat->phongChieu?->chi_nhanh_id);
+        $baoCaoTheoRap = ChiNhanh::orderBy('ten_chi_nhanh')->get(['id','ten_chi_nhanh'])
+            ->map(function ($rap) use ($lichTheoRap, $tuNgay, $denNgay) {
+                $lich = $lichTheoRap->get($rap->id, collect());
+                $sucChua = $lich->sum(fn ($suat) => $suat->phongChieu->ghes_count);
+
+                return [
+                    'rap' => $rap->ten_chi_nhanh,
+                    'lap_day' => $sucChua ? 100 * $lich->sum('da_ban') / $sucChua : null,
+                    ...app(\App\Services\DatBaoPhongService::class)->baoCao($rap->id, $tuNgay, $denNgay),
+                ];
+            });
 
         return view('staff.dashboard.chu', compact(
             'tongQuan',
@@ -39,6 +59,7 @@ class DashboardController extends Controller
             'doanhThuTheoNgay',
             'doanhThuTheoThang',
             'doanhThuTheoNguon',
+            'baoCaoTheoRap',
             'tuNgay',
             'denNgay',
             'nam'
@@ -59,11 +80,7 @@ class DashboardController extends Controller
             ->unique()
             ->count();
 
-        $veOnlineCanHoanTien = Ve::where('nguon_dat', 'online')
-            ->where('trang_thai', 'da_huy')
-            ->whereNotNull('bill_ngay_giao_dich')
-            ->whereHas('suatChieu.phongChieu', fn ($query) => $query->where('chi_nhanh_id', $chiNhanhId))
-            ->count();
+        $thongKeHoanTien = $thongKeService->tienChoHoanTra($chiNhanhId);
 
         $veChuaSoatHomNay = Ve::where('trang_thai', 'da_thanh_toan')
             ->where('da_soat_ve', false)
@@ -98,8 +115,8 @@ class DashboardController extends Controller
 
         $nhanViensHomNay = NhanVien::with([
             'nhatKyDangXuatGanNhat',
-            'phanCas' => function ($query) use ($homNay) {
-                $query->whereDate('ngay_lam', $homNay)->orderBy('gio_bat_dau');
+            'phanCas' => function ($query) use ($homNay, $chiNhanhId) {
+                $query->where('chi_nhanh_id', $chiNhanhId)->whereDate('ngay_lam', $homNay)->orderBy('gio_bat_dau');
             },
         ])
             ->where('chi_nhanh_id', $chiNhanhId)
@@ -124,12 +141,44 @@ class DashboardController extends Controller
             ->orderBy('ho_ten')
             ->get();
 
+        $yeuCauChoDuyet = YeuCauCa::where('chi_nhanh_id', $chiNhanhId)->where('trang_thai', 'cho_duyet')->count();
+        $donBaoPhong = DatBaoPhong::where('chi_nhanh_id', $chiNhanhId);
+        $baoPhongChoDuyet = (clone $donBaoPhong)->where('trang_thai', 'cho_duyet')->count();
+        $baoPhongCanDoiSoat = $donBaoPhong->whereHas('thanhToans', fn ($query) => $query->canDoiSoat())->count();
+        $chotCaChoDuyet = PhanCa::where('chi_nhanh_id', $chiNhanhId)->whereHas('chotThuNgan', fn ($q) => $q->whereNull('xac_nhan_luc'))->count();
+        $bayGio = now();
+        $haiGioToi = $bayGio->copy()->addHours(2);
+        $suCoAnhHuong = BaoTri::whereIn('trang_thai', ['moi', 'dang_xu_ly', 'da_sua'])
+            ->whereHas('phongChieu', fn ($phong) => $phong->where('chi_nhanh_id', $chiNhanhId)
+                ->where(fn ($q) => $q
+                    ->whereHas('datBaoPhongs', fn ($don) => $don->giuPhong()->whereBetween('bat_dau', [$bayGio, $haiGioToi]))
+                    ->orWhereHas('suatChieus', fn ($suat) => $suat
+                        ->whereBetween('ngay_chieu', [$bayGio->toDateString(), $haiGioToi->toDateString()])
+                        ->where(fn ($q) => $q->where('ngay_chieu', '>', $bayGio->toDateString())->orWhere('gio_bat_dau', '>=', $bayGio->format('H:i:s')))
+                        ->where(fn ($q) => $q->where('ngay_chieu', '<', $haiGioToi->toDateString())->orWhere('gio_bat_dau', '<=', $haiGioToi->format('H:i:s'))))))
+            ->count();
+        $soCaChuaBatDau = $nhanVienTreCa->sum(fn ($nv) => $nv->phanCas->count());
+        $soNhanVienCoCa = $nhanViensHomNay->filter(fn ($nv) => $nv->phanCas->isNotEmpty())->count();
+        $soNhanVienTrongCa = $nhanViensHomNay->filter(fn ($nv) => $nv->phanCas->contains(
+            fn ($ca) => $ca->bat_dau_thuc_te && ! $ca->ket_thuc_thuc_te && $ca->trongKhungGio()
+        ))->count();
+        $hoatDongGanDay = NhatKyThaoTac::with('nguoiThucHien')->where('chi_nhanh_id', $chiNhanhId)
+            ->latest('created_at')->orderByDesc('id')->limit(5)->get()->map(fn ($log) => [
+                'thoi_gian' => $log->created_at, 'nguoi' => $log->nguoiThucHien?->ho_ten ?? 'Không còn tài khoản',
+                'mo_ta' => $log->tom_tat, 'url' => route('staff.quanly.lichsu'), 'loai' => 'Thay đổi',
+            ])->concat(NhatKyDangNhap::with('nhanVien')
+                ->whereHas('nhanVien', fn ($q) => $q->where('chi_nhanh_id', $chiNhanhId))
+                ->latest('created_at')->orderByDesc('id')->limit(5)->get()->map(fn ($log) => [
+                    'thoi_gian' => $log->created_at, 'nguoi' => $log->nhanVien?->ho_ten ?? 'Không còn tài khoản',
+                    'mo_ta' => ['thanh_cong' => 'Đăng nhập thành công', 'that_bai' => 'Đăng nhập thất bại', 'dang_xuat' => 'Đăng xuất'][$log->ket_qua] ?? 'Hoạt động truy cập',
+                    'url' => route('staff.quanly.nhatky'), 'loai' => 'Truy cập',
+                ]))->sortByDesc('thoi_gian')->take(5)->values();
         $vaiTros = $this->vaiTroVanHanh;
 
         return view('staff.dashboard.quan_ly', compact(
             'tongQuan',
             'donQuayChoThanhToan',
-            'veOnlineCanHoanTien',
+            'thongKeHoanTien',
             'veChuaSoatHomNay',
             'comboChoGiao',
             'baoLoiMoi',
@@ -137,6 +186,15 @@ class DashboardController extends Controller
             'suatChieusHomNay',
             'nhanViensHomNay',
             'nhanVienTreCa',
+            'yeuCauChoDuyet',
+            'baoPhongChoDuyet',
+            'baoPhongCanDoiSoat',
+            'chotCaChoDuyet',
+            'suCoAnhHuong',
+            'soCaChuaBatDau',
+            'soNhanVienCoCa',
+            'soNhanVienTrongCa',
+            'hoatDongGanDay',
             'vaiTros',
             'homNay'
         ));
@@ -149,6 +207,7 @@ class DashboardController extends Controller
         [$tuNgay, $denNgay] = $thongKeService->khoangNgayMacDinh($request->tu_ngay, $request->den_ngay);
         $nam = (int) ($request->nam ?: now()->format('Y'));
         $tongQuan = $thongKeService->tongQuan($chiNhanhId, $tuNgay, $denNgay);
+        $baoCaoBaoPhong = app(\App\Services\DatBaoPhongService::class)->baoCao($chiNhanhId, $tuNgay, $denNgay);
         $doanhThuTheoPhim = $thongKeService->doanhThuTheoPhim($chiNhanhId, $tuNgay, $denNgay);
         $doanhThuTheoNgay = $thongKeService->doanhThuTheoNgay($chiNhanhId, $tuNgay, $denNgay);
         $doanhThuTheoThang = $thongKeService->doanhThuTheoThang($chiNhanhId, $nam);
@@ -161,6 +220,7 @@ class DashboardController extends Controller
 
         return view('staff.dashboard.quan_ly_thong_ke', compact(
             'tongQuan',
+            'baoCaoBaoPhong',
             'doanhThuTheoPhim',
             'doanhThuTheoNgay',
             'doanhThuTheoThang',

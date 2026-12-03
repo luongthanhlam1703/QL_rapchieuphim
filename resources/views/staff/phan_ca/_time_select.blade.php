@@ -5,7 +5,7 @@
 @endphp
 <div data-shift-time-select role="group" aria-labelledby="{{ $name }}_label">
     <label id="{{ $name }}_label" for="{{ $name }}_hour">{{ $label }}</label>
-    <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+    <div class="mgr-time-fields">
         <select id="{{ $name }}_hour" data-hour aria-label="{{ $label }}: giờ" required>
             @for ($hour = 0; $hour < 24; $hour++)
                 @php($value = sprintf('%02d', $hour))

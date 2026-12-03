@@ -128,14 +128,7 @@
                     @forelse ($suatChieus as $suatChieu)
                         @php
                             $batDauSuat = \Carbon\Carbon::parse(\Carbon\Carbon::parse($suatChieu->ngay_chieu)->format('Y-m-d') . ' ' . $suatChieu->gio_bat_dau, 'Asia/Ho_Chi_Minh');
-                            $ketThucSuat = \Carbon\Carbon::parse(\Carbon\Carbon::parse($suatChieu->ngay_chieu)->format('Y-m-d') . ' ' . $suatChieu->gio_ket_thuc, 'Asia/Ho_Chi_Minh');
-
-                            if ($ketThucSuat->lte($batDauSuat)) {
-                                $ketThucSuat->addDay();
-                            }
-
-                            $dangChieu = \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->betweenIncluded($batDauSuat, $ketThucSuat);
-                            $khoaSua = $dangChieu || $suatChieu->ves_count > 0;
+                            $khoaThaoTac = \Carbon\Carbon::now('Asia/Ho_Chi_Minh')->gte($batDauSuat) || $suatChieu->ves_count > 0;
                         @endphp
                         <tr>
                             <td>{{ $suatChieu->id }}</td>
@@ -174,7 +167,7 @@
                             </td>
                             <td>
                                 <div class="row-actions">
-                                    @if ($khoaSua)
+                                    @if ($khoaThaoTac)
                                         <button class="btn btn-primary btn-disabled" type="button" disabled>Sửa</button>
                                     @else
                                         <a class="btn btn-primary" href="{{ route('admin.suatchieu.edit', $suatChieu) }}">Sửa</a>
@@ -182,7 +175,7 @@
                                     <form method="POST" action="{{ route('admin.suatchieu.destroy', $suatChieu) }}" onsubmit="return confirm('Xóa suất chiếu này?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="btn btn-danger" type="submit">Xóa</button>
+                                        <button class="btn btn-danger {{ $khoaThaoTac ? 'btn-disabled' : '' }}" type="submit" @disabled($khoaThaoTac)>Xóa</button>
                                     </form>
                                 </div>
                             </td>

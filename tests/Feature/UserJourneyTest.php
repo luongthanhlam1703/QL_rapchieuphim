@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\VeThanhToanThanhCongMail;
-use App\Models\{ChiNhanh, ComboDichVu, Ghe, Phim, PhongChieu, SuatChieu, ThanhToanOnline, User, Ve};
+use App\Models\{ChiNhanh, ComboDichVu, Ghe, HoanTienTaiQuay, Phim, PhongChieu, SuatChieu, ThanhToanOnline, User, Ve};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -165,7 +165,10 @@ class UserJourneyTest extends TestCase
     {
         $user = User::factory()->create();
         $ticket = $this->ticket($user, ['trang_thai' => 'da_thanh_toan']);
-        $this->actingAs($user)->delete('/ve-cua-toi/' . $ticket->id . '/huy')->assertRedirect(route('datve.danhsachve'));
+        $this->actingAs($user)->delete(route('datve.huyve', $ticket), ['ly_do' => ['doi_lich']])
+            ->assertRedirect(route('datve.chitietve', $ticket));
+        $this->assertDatabaseHas('ve', ['id' => $ticket->id, 'trang_thai' => 'da_thanh_toan']);
+        $this->post(route('datve.xacnhanhuy', $ticket))->assertRedirect(route('datve.chitietve', $ticket));
         $this->assertDatabaseHas('ve', ['id' => $ticket->id, 'trang_thai' => 'da_huy']);
         $this->get('/ve-cua-toi/' . $ticket->id)->assertOk()->assertSee('Vé đã hủy và không có giá trị vào rạp.');
         $this->get('/lich-su-giao-dich')->assertOk()->assertSee('Đã hủy');
@@ -176,7 +179,7 @@ class UserJourneyTest extends TestCase
         $user = User::factory()->create();
         $ticket = $this->ticket($user, ['trang_thai' => 'da_thanh_toan', 'da_soat_ve' => true]);
         $this->actingAs($user)->delete('/ve-cua-toi/' . $ticket->id . '/huy')->assertSessionHasErrors('loi');
-        $this->get('/ve-cua-toi/' . $ticket->id)->assertOk()->assertSee('Vé đã được sử dụng, không thể hủy.')->assertDontSee('>Hủy vé</button>', false);
+        $this->get('/ve-cua-toi/' . $ticket->id)->assertOk()->assertSee('Vé đã được sử dụng, không thể hủy.')->assertDontSee('>Yêu cầu trả vé</button>', false);
         $ticket->update(['da_soat_ve' => false]);
         $ticket->suatChieu->update(['ngay_chieu' => now()->toDateString(), 'gio_bat_dau' => now()->addHour()->format('H:i:s')]);
         $this->delete('/ve-cua-toi/' . $ticket->id . '/huy')->assertSessionHasErrors('loi');
@@ -275,6 +278,35 @@ class UserJourneyTest extends TestCase
             ->assertViewHas('veList', fn ($items) => $items->total() === 1 && $items->first()->id === $paid->id)
             ->assertSee('class="wallet-qr"', false);
         $this->get('/ve-cua-toi?trang_thai=da_huy')->assertOk()->assertDontSee('class="wallet-qr"', false);
+    }
+
+    public function test_wallet_refund_tab_lists_only_owned_tickets_with_recorded_refunds(): void
+    {
+        $user = User::factory()->create();
+        $this->ticket($user, ['trang_thai' => 'da_huy']);
+        $url = route('datve.danhsachve', ['trang_thai' => 'hoan_tien']);
+        $this->actingAs($user)->get($url)->assertOk()
+            ->assertSee('class="active" href="' . $url . '"', false)
+            ->assertSee('Chưa có vé được hoàn tiền.');
+
+        $refunded = $this->ticket($user, ['trang_thai' => 'da_huy']);
+        $foreign = $this->ticket(User::factory()->create(), ['trang_thai' => 'da_huy']);
+        foreach ([$refunded, $foreign] as $ticket) {
+            $receipt = HoanTienTaiQuay::create([
+                'ma_phieu' => 'HTQ-' . $ticket->id,
+                'chi_nhanh_id' => $ticket->suatChieu->phongChieu->chi_nhanh_id,
+                'ten_nhan_vien' => 'Thu ngân kiểm thử',
+                'ma_don' => $ticket->ma_ve,
+                'so_tien' => 75000,
+                'ly_do' => 'Kiểm thử',
+            ]);
+            $receipt->chiTiets()->create(['ve_id' => $ticket->id, 'ma_ve' => $ticket->ma_ve, 'so_tien' => 75000]);
+        }
+
+        $this->get($url)->assertOk()
+            ->assertViewHas('veList', fn ($items) => $items->total() === 1 && $items->first()->id === $refunded->id)
+            ->assertSee('Đã hoàn 75.000 đ')
+            ->assertDontSee('class="wallet-qr"', false);
     }
 
     public function test_history_filters_search_and_stats_use_only_owned_orders(): void

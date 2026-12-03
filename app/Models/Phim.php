@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Phim extends Model
@@ -20,7 +21,16 @@ class Phim extends Model
         'trailer_url',
         'ngay_khoi_chieu',
         'trang_thai',
+        'an_khoi_danh_muc',
     ];
+
+    protected $casts = ['an_khoi_danh_muc' => 'boolean'];
+
+    public function scopeTrongDanhMuc(Builder $query): Builder
+    {
+        return $query->where($this->qualifyColumn('an_khoi_danh_muc'), false);
+    }
+
     public function suatChieus()
     {
         return $this->hasMany(SuatChieu::class, 'phim_id');

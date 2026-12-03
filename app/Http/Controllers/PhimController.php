@@ -12,7 +12,7 @@ class PhimController extends Controller
 {
     public function danhSach(Request $request)
     {
-        $query = Phim::with('tags');
+        $query = Phim::trongDanhMuc()->with('tags');
 
         if ($request->filled('keyword')) {
             $query->where('ten_phim', 'like', '%' . $request->keyword . '%');
@@ -57,6 +57,8 @@ class PhimController extends Controller
 
     public function chiTiet(Request $request, Phim $phim, DanhGiaPhimService $danhGiaPhimService)
     {
+        abort_if($phim->an_khoi_danh_muc, 404);
+
         $request->validate(['ngay' => 'nullable|date_format:Y-m-d']);
         $phim->loadMissing('tags');
         $tatCaSuatChieu = $phim->suatChieus()

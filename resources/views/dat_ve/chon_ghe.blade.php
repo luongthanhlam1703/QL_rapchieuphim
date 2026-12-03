@@ -15,7 +15,6 @@
         .seat-space { width: 48px; height: 48px; }
         .ghe { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid #999; cursor: pointer; font-size: 13px; border-radius: 6px; font-weight:700; }
         .ghe.thuong { background: #e8f0fe; }
-        .ghe.vip { background: #fff3cd; }
         .ghe.doi { width: auto; grid-column: span 2; background: #fce7f3; }
         .ghe.da_dat { background: #d1d5db; color: #6b7280; cursor: not-allowed; }
         .ghe.dang_chon { background: #16a34a; color: white; border-color:#15803d; }
@@ -169,7 +168,6 @@
 
                 <p class="chu_thich">
                     <span class="ghe thuong"></span> Ghế thường
-                    <span class="ghe vip"></span> Ghế VIP
                     <span class="ghe doi"></span> Ghế đôi
                     <span class="ghe da_dat"></span> Đã đặt
                     <span class="ghe dang_chon"></span> Đang chọn

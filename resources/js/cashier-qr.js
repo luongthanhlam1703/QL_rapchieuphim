@@ -1,5 +1,8 @@
 import { BrowserQRCodeReader } from '@zxing/browser';
 
+let cleanupScanner = () => {};
+function initializeScanner() {
+cleanupScanner();
 const startButton = document.getElementById('start-qr-scan');
 const stopButton = document.getElementById('stop-qr-scan');
 const preview = document.getElementById('qr-camera-preview');
@@ -12,6 +15,8 @@ if (startButton && stopButton && preview && scanner && status) {
     let controls = null;
     let running = false;
     let generation = 0;
+    let lastCode = '';
+    let lastSeenAt = 0;
 
     const setStatus = (message, isError = false) => {
         status.textContent = message;
@@ -58,13 +63,25 @@ if (startButton && stopButton && preview && scanner && status) {
                         return;
                     }
 
+                    if (scanner.dataset.scanEvent) {
+                        const seenAt = Date.now();
+                        const repeated = code === lastCode && seenAt - lastSeenAt < 1500;
+                        lastCode = code;
+                        lastSeenAt = seenAt;
+                        if (!repeated) document.dispatchEvent(new CustomEvent(scanner.dataset.scanEvent, { detail: { code } }));
+                        return;
+                    }
                     scanControls.stop();
                     controls = null;
                     running = false;
                     setStatus(`Đã quét ${codeLabel} ${code}. Đang tra cứu...`);
                     const url = new URL(scanner.dataset.lookupUrl, window.location.origin);
                     url.searchParams.set(scanner.dataset.lookupParam || 'q', code);
-                    window.location.assign(url.toString());
+                    if (document.body.classList.contains('cashier-shell')) {
+                        document.dispatchEvent(new CustomEvent('cashier:navigate', { detail: { url: url.toString() } }));
+                    } else {
+                        window.location.assign(url.toString());
+                    }
                 },
             );
 
@@ -89,4 +106,10 @@ if (startButton && stopButton && preview && scanner && status) {
 
     stopButton.addEventListener('click', stop);
     window.addEventListener('pagehide', stop);
+    cleanupScanner = () => { stop(); window.removeEventListener('pagehide', stop); };
 }
+
+}
+initializeScanner();
+document.addEventListener('cashier:updated', initializeScanner);
+document.addEventListener('cashier:leaving', () => cleanupScanner());

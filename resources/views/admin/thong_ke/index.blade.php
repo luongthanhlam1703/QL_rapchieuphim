@@ -147,7 +147,7 @@
         <div class="stat-card"><h3>Vé đã soát</h3><p>{{ number_format($tongQuan['ve_da_soat']) }}</p><small>Vé đã vào rạp</small></div>
         <div class="stat-card"><h3>Doanh thu</h3><p>{{ $vnd($tongQuan['doanh_thu']) }}</p><small>Không bao gồm vé online đã hủy chờ hoàn tiền</small></div>
         <div class="stat-card"><h3>Tổng giảm giá đã cho</h3><p>{{ $vnd($tongGiamGia) }}</p><small>Gom theo từng đơn để tránh tính trùng</small></div>
-        <div class="stat-card"><h3>Đang chờ hoàn tiền</h3><p>{{ number_format($tienChoHoanTra['so_ve']) }} vé / {{ $vnd($tienChoHoanTra['so_tien']) }}</p><small>Vé online đã thanh toán rồi bị hủy, chưa tự động hoàn tiền</small></div>
+        <div class="stat-card"><h3>Đang chờ hoàn tiền</h3><p>{{ number_format($tienChoHoanTra['so_ve']) }} phiếu / {{ $vnd($tienChoHoanTra['so_tien']) }}</p><small>Phiếu chờ hoặc đang được thu ngân xử lý</small></div>
         <div class="stat-card"><h3>Nhân viên đang làm</h3><p>{{ number_format($tongQuan['nhan_vien_dang_lam']) }}/{{ number_format($tongQuan['so_nhan_vien']) }}</p><small>{{ $chiNhanhId ? 'Theo chi nhánh đã chọn' : 'Toàn hệ thống' }}</small></div>
     </div>
 

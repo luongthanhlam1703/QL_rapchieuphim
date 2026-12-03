@@ -63,7 +63,12 @@
                             </div>
                         </td>
                         <td>{{ $phim->thoi_luong }} phút</td>
-                        <td><span class="status-pill status-{{ $phim->trang_thai }}">{{ $trangThais[$phim->trang_thai] ?? $phim->trang_thai }}</span></td>
+                        <td>
+                            <span class="status-pill status-{{ $phim->trang_thai }}">{{ $trangThais[$phim->trang_thai] ?? $phim->trang_thai }}</span>
+                            @if ($phim->an_khoi_danh_muc)
+                                <div>Đã ẩn khỏi danh mục</div>
+                            @endif
+                        </td>
                         <td>{{ $phim->the_loai ?: 'Chưa phân loại' }}</td>
                         <td>{{ $phim->quoc_gia ?: 'Chưa có quốc gia' }}</td>
                         <td>

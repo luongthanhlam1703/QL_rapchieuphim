@@ -124,14 +124,11 @@ class ChiNhanhController extends Controller
 
     public function destroy(ChiNhanh $chiNhanh): RedirectResponse
     {
-        $chiNhanh->load('phongChieus.suatChieus', 'phongChieus.ghes.ves');
-
-        $daCoNghiepVu = $chiNhanh->phongChieus->contains(
-            fn (PhongChieu $phong) => $this->phongCoSuatChuaQuaGio($phong)
-        );
-
-        if ($daCoNghiepVu) {
-            return back()->withErrors(['loi' => 'Không thể xóa chi nhánh đang có suất chiếu hoặc sắp có suất chiếu.']);
+        if ($chiNhanh->datBaoPhongs()->exists()) {
+            return back()->withErrors(['loi' => 'Không thể xóa chi nhánh đã có yêu cầu bao phòng.']);
+        }
+        if ($chiNhanh->phongChieus()->has('suatChieus')->exists()) {
+            return back()->withErrors(['loi' => 'Không thể xóa chi nhánh đã có lịch chiếu.']);
         }
 
         $chiNhanh->delete();
@@ -223,9 +220,14 @@ class ChiNhanhController extends Controller
                 continue;
             }
 
-            if ($this->phongDaCoNghiepVu($phong)) {
-                $canhBao[] = 'Không xóa được ' . $phong->ten_phong . ' vì còn suất đang chiếu hoặc sắp chiếu.';
-                $chiTietCanhBao[] = $this->chiTietChanXoaPhong($chiNhanh, $phong);
+            if ($phong->suatChieus->isNotEmpty()) {
+                $canhBao[] = 'Không xóa được ' . $phong->ten_phong . ' vì phòng đã có lịch chiếu.';
+                $chiTietCanhBao[] = $this->chiTietPhongBiKhoa($chiNhanh, $phong, 'Không thể xóa phòng', baoGomSuatDaChieu: true);
+                continue;
+            }
+
+            if ($phong->datBaoPhongs()->exists()) {
+                $canhBao[] = 'Không xóa được '.$phong->ten_phong.' vì phòng đã có đơn bao phòng.';
                 continue;
             }
 
@@ -420,11 +422,6 @@ class ChiNhanhController extends Controller
             ->contains(fn ($ghe) => ! in_array(($ghe['loai_ghe'] ?? 'trong'), ['trong', 'bi_an'], true));
     }
 
-    private function phongDaCoNghiepVu(PhongChieu $phong): bool
-    {
-        return $this->phongCoSuatChuaQuaGio($phong);
-    }
-
     private function phongCoSuatChuaQuaGio(PhongChieu $phong): bool
     {
         return $phong->suatChieus->contains(fn ($suatChieu) => $this->suatChieuChuaQuaGio($suatChieu));
@@ -435,12 +432,7 @@ class ChiNhanhController extends Controller
         return in_array($this->trangThaiThoiGianSuatChieu($suatChieu), ['dang_chieu', 'sap_chieu'], true);
     }
 
-    private function chiTietChanXoaPhong(ChiNhanh $chiNhanh, PhongChieu $phong): array
-    {
-        return $this->chiTietPhongBiKhoa($chiNhanh, $phong, 'Không thể xóa phòng');
-    }
-
-    private function chiTietPhongBiKhoa(ChiNhanh $chiNhanh, PhongChieu $phong, string $tieuDe): array
+    private function chiTietPhongBiKhoa(ChiNhanh $chiNhanh, PhongChieu $phong, string $tieuDe, bool $baoGomSuatDaChieu = false): array
     {
         $suats = $phong->suatChieus
             ->groupBy(fn ($suatChieu) => Carbon::parse($suatChieu->ngay_chieu)->format('Y-m-d'))
@@ -461,7 +453,7 @@ class ChiNhanhController extends Controller
                     ]),
                 ];
             })
-            ->filter(fn ($thongKe) => $thongKe['dang_khoa'] > 0)
+            ->filter(fn ($thongKe) => $baoGomSuatDaChieu || $thongKe['dang_khoa'] > 0)
             ->values()
             ->all();
 

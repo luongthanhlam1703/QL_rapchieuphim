@@ -24,6 +24,7 @@ class ProfileController extends Controller
 
         return view('profile.edit', [
             'user' => $request->user()->refresh(),
+            'bankLink' => $request->user()->bankLink()->first(),
         ]);
     }
 
@@ -33,6 +34,7 @@ class ProfileController extends Controller
             'trang_thai' => 'nullable|in:da_thanh_toan,cho_thanh_toan,that_bai,da_huy',
             'keyword' => 'nullable|string|max:150',
         ]);
+        app(\App\Services\HuyVeService::class)->chotHuyHetHan($request->user()->id);
         app(\App\Services\GiuGheService::class)->huyVeQuaHan($request->user()->id);
         $request->user()->dongBoChiTieuTuVe();
 

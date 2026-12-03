@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\NhanVien;
 use App\Models\PhanCa;
 use App\Notifications\StaffNotification;
+use App\Services\NhatKyThaoTacService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,12 +92,20 @@ class PhanCaController extends Controller
 
         DB::transaction(function () use ($data) {
             NhanVien::whereKey($data['nhan_vien_id'])->lockForUpdate()->firstOrFail();
-            $this->baoLoiCaTrung($data);
-            $phanCa = PhanCa::create($data);
-            $this->thongBaoCa($phanCa, 'Bạn được phân ca làm việc');
+            $this->taoCaDaKhoaNhanVien($data);
         });
 
         return redirect()->route('staff.quanly.phanca.danhsach', ['ngay' => $data['ngay_lam']])->with('thongbao', 'Đã tạo ca làm việc.');
+    }
+
+    public function taoCaDaKhoaNhanVien(array $data): PhanCa
+    {
+        $this->baoLoiCaTrung($data);
+        $phanCa = PhanCa::create($data);
+        $this->ghiNhatKy($phanCa, 'tao', null, $this->anhChupCa($phanCa));
+        $this->thongBaoCa($phanCa, 'Bạn được phân ca làm việc');
+
+        return $phanCa;
     }
 
     public function sua(PhanCa $phanCa)
@@ -132,8 +141,10 @@ class PhanCaController extends Controller
             if ((int) $phanCa->nhan_vien_id !== (int) $data['nhan_vien_id']) {
                 $this->thongBaoCa($phanCa, 'Ca làm việc của bạn đã được chuyển cho nhân viên khác');
             }
+            $truoc = $this->anhChupCa($phanCa);
             $phanCa->update($data);
             $phanCa->unsetRelation('nhanVien');
+            $this->ghiNhatKy($phanCa, 'sua', $truoc, $this->anhChupCa($phanCa));
             $this->thongBaoCa($phanCa, 'Ca làm việc của bạn đã được cập nhật');
         });
 
@@ -149,10 +160,29 @@ class PhanCaController extends Controller
             $this->kiemTraChiNhanh($phanCa);
             $this->baoVeCaDaLam($phanCa);
             $this->thongBaoCa($phanCa, 'Ca làm việc của bạn đã được xóa');
+            $this->ghiNhatKy($phanCa, 'xoa', $this->anhChupCa($phanCa), null);
             $phanCa->delete();
         });
 
         return redirect()->route('staff.quanly.phanca.danhsach', ['ngay' => $ngay])->with('thongbao', 'Đã xóa ca làm việc.');
+    }
+
+    private function anhChupCa(PhanCa $phanCa): array
+    {
+        return $phanCa->anhChupLich() + ['nhan_vien' => $phanCa->nhanVien->ho_ten, 'ghi_chu' => $phanCa->ghi_chu];
+    }
+
+    private function ghiNhatKy(PhanCa $phanCa, string $hanhDong, ?array $truoc, ?array $sau): void
+    {
+        $dongTu = ['tao' => 'tạo', 'sua' => 'sửa', 'xoa' => 'xóa'][$hanhDong];
+        $tomTat = auth('staff')->user()->ho_ten.' đã '.$dongTu.' ca '.$phanCa->ngay_lam->format('d/m/Y')
+            .' của '.$phanCa->nhanVien->ho_ten.': ';
+        $gio = fn (array $ca) => $ca['gio_bat_dau'].'-'.$ca['gio_ket_thuc'];
+        $tomTat .= $truoc && $sau ? $gio($truoc).' → '.$gio($sau) : $gio($sau ?? $truoc);
+        app(NhatKyThaoTacService::class)->ghi('phan_ca.'.$hanhDong, $phanCa->chi_nhanh_id, $tomTat, [
+            'doi_tuong' => $phanCa, 'nhan_vien_lien_quan_id' => $phanCa->nhan_vien_id,
+            'truoc' => $truoc, 'sau' => $sau,
+        ]);
     }
 
     private function thongBaoCa(PhanCa $phanCa, string $tieuDe): void

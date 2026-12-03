@@ -61,6 +61,19 @@
 .ticket-note-actions form { margin: 0; }
 .ticket-detail-page .ticket-note-actions .btn { min-height: 34px; border-radius: 5px; font-size: 12px; }
 .ticket-detail-page .btn-danger { color: #9b4342; border-color: #d9bca8; background: #fbefe4; }
+.ticket-cancel-warning { padding: 12px 14px; border-radius: 7px; background: #f8edce; }
+.ticket-return-dialog { width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; background: #fcf8ee; color: #4c3222; border: 1px solid #d6c2a2; border-radius: 10px; }
+.ticket-return-dialog::backdrop { background: #27140eca; }
+.ticket-return-dialog header, .ticket-return-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; background: #fcf8ee; }
+.ticket-return-dialog header { border-bottom: 1px solid #e7ddca; }
+.ticket-return-dialog header h3 { margin: 0; }
+.ticket-return-dialog footer { justify-content: flex-end; border-top: 1px solid #e7ddca; }
+.ticket-return-fields { display: grid; gap: 14px; padding: 16px 18px; }
+.ticket-return-fields fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.ticket-return-fields legend { margin-bottom: 8px; font-weight: 700; }
+.ticket-return-fields textarea, .ticket-return-fields input[type="file"] { display: block; width: 100%; margin-top: 5px; padding: 8px; border: 1px solid #d6c2a2; border-radius: 5px; background: #fffdf6; font: inherit; }
+.ticket-return-fields p { margin: 0; }
+.ticket-return-error { color: #952927; }
 @media (max-width: 1050px) {
     .ticket-detail-layout { grid-template-columns: 260px minmax(0, 1fr); gap: 18px; }
     .electronic-ticket { padding: 28px 20px; }

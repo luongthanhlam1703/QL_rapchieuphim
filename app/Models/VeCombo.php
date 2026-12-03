@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class VeCombo extends Model
 {
+    public const TRANG_THAI_CHUAN_BI = ['dang_chuan_bi' => 'Đang chuẩn bị', 'thieu_mon' => 'Thiếu món'];
+
     protected $table = 've_combo';
 
     protected $fillable = [

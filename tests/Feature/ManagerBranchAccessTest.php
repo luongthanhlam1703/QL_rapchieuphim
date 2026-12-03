@@ -7,6 +7,7 @@ use App\Models\ChiNhanh;
 use App\Models\Ghe;
 use App\Models\NhanVien;
 use App\Models\NhatKyDangNhap;
+use App\Models\NhatKyThaoTac;
 use App\Models\PhanCa;
 use App\Models\Phim;
 use App\Models\PhongChieu;
@@ -127,6 +128,53 @@ class ManagerBranchAccessTest extends TestCase
     {
         foreach (['admin.taikhoan.index', 'admin.chinhanh.index', 'admin.thongke.index', 'staff.chu'] as $route) {
             $this->get(route($route))->assertForbidden();
+        }
+    }
+
+    public function test_dashboard_attendance_and_recent_activity_are_scoped_and_link_to_the_right_pages(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 7)->setTime(10, 0));
+        $active = $this->shift($this->staffA);
+        $active->update(['bat_dau_thuc_te' => now()]);
+        $waitingStaff = $this->staff($this->branchA, 'ky_thuat_vien', 'Nhân viên chưa bắt đầu');
+        $this->shift($waitingStaff);
+        $foreignShift = $this->shift($this->staffB);
+        $foreignShift->update(['bat_dau_thuc_te' => now()]);
+        for ($i = 0; $i < 6; $i++) {
+            NhatKyThaoTac::create([
+                'chi_nhanh_id' => $this->branchA->id, 'nguoi_thuc_hien_id' => $this->manager->id,
+                'hanh_dong' => 'phan_ca.sua', 'doi_tuong_loai' => 'phan_ca',
+                'tom_tat' => 'Hoạt động chi nhánh A số '.$i, 'created_at' => now()->subMinutes(10 - $i),
+            ]);
+        }
+        NhatKyThaoTac::create(['chi_nhanh_id' => $this->branchB->id, 'hanh_dong' => 'phan_ca.sua',
+            'doi_tuong_loai' => 'phan_ca', 'tom_tat' => 'Hoạt động bí mật B', 'created_at' => now()]);
+        NhatKyDangNhap::create(['nhan_vien_id' => $this->staffA->id, 'email' => $this->staffA->email,
+            'ket_qua' => 'thanh_cong', 'created_at' => now()->subMinute()]);
+        NhatKyDangNhap::create(['nhan_vien_id' => $this->staffB->id, 'email' => $this->staffB->email,
+            'ket_qua' => 'that_bai', 'created_at' => now()]);
+        $this->get(route('staff.quan_ly'))->assertOk()
+            ->assertViewHas('soNhanVienTrongCa', 1)->assertViewHas('soNhanVienCoCa', 2)->assertViewHas('soCaChuaBatDau', 1)
+            ->assertViewHas('hoatDongGanDay', fn ($rows) => $rows->count() === 5 && $rows->first()['loai'] === 'Truy cập')
+            ->assertSee('Đang trong ca')->assertSee('Chưa bắt đầu')->assertSee('Hoạt động chi nhánh A số 5')
+            ->assertDontSee('Hoạt động chi nhánh A số 0')->assertDontSee('Hoạt động bí mật B')->assertDontSee($this->staffB->ho_ten)
+            ->assertSee(route('staff.quanly.baotri.danhsach', ['tab' => 'cho_xac_nhan']), false)
+            ->assertSee(route('staff.quanly.baotri.danhsach', ['tab' => 'cho_mo_lai']), false)
+            ->assertSee(route('staff.quanly.yeucau.index'), false)->assertSee(route('staff.quanly.lichsu'), false)
+            ->assertDontSee('manager-context')->assertDontSee('<style>', false);
+        $this->actingAs($this->staff($this->branchB, 'quan_ly', 'Manager B'), 'staff')->get(route('staff.quan_ly'))
+            ->assertOk()->assertViewHas('soNhanVienCoCa', 1)->assertViewHas('soCaChuaBatDau', 0)
+            ->assertDontSee('Hoạt động chi nhánh A số 5');
+    }
+
+    public function test_manager_journals_share_tabs_and_forms_keep_their_existing_routes(): void
+    {
+        foreach (['staff.quanly.nhatky', 'staff.quanly.lichsu'] as $route) {
+            $this->get(route($route))->assertOk()->assertSee('Truy cập')->assertSee('Thay đổi')
+                ->assertSee('mgr-segmented')->assertSee('mgr-table-wrap')->assertSee('mgr-filterbar');
+        }
+        foreach (['staff.quanly.thongbao.tao', 'staff.quanly.thongbao.dagui'] as $route) {
+            $this->get(route($route))->assertOk()->assertSee('Soạn thông báo')->assertSee('Đã gửi')->assertSee('mgr-segmented');
         }
     }
 

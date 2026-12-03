@@ -64,6 +64,56 @@
         .crop-foot .btn-primary { background: var(--brand-red); border-color: var(--brand-red); }
         .profile-error { color: #b91c1c; font-size: 14px; font-weight: 700; }
         .profile-actions { display: flex; align-items: center; gap: 12px; margin-top: 26px; }
+        #account-info .profile-actions { flex-wrap: wrap; }
+        #bank-link-open { min-height: 42px; border-color: var(--line); }
+        .profile-private-field { position: relative; }
+        .profile-private-field input { padding-right: 46px; }
+        .profile-field .profile-private-field input[readonly] { cursor: default; }
+        .profile-eye {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 44px;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+        }
+        .profile-eye:hover { color: var(--ink); }
+        .profile-eye svg { width: 20px; height: 20px; pointer-events: none; }
+        .profile-eye[aria-pressed="true"] .profile-eye-slash { display: none; }
+        .bank-link-summary { margin: 12px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+        .bank-link-dialog {
+            width: min(490px, calc(100% - 32px));
+            max-height: calc(100dvh - 32px);
+            padding: 0;
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .22);
+        }
+        .bank-link-dialog::backdrop { background: rgba(30, 14, 10, .56); }
+        .bank-link-fields { display: grid; gap: 16px; padding: 20px; }
+        .bank-link-fields p { margin: 0; font-size: 14px; }
+        .bank-link-fields select {
+            width: 100%;
+            min-height: 44px;
+            padding: 0 16px;
+            border: 1px solid #d4c3a6;
+            border-radius: 7px;
+            background: #fffcf6;
+            color: var(--ink);
+            font-size: 14px;
+        }
+        .bank-link-otp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+        .bank-link-dialog button:disabled { opacity: .6; cursor: not-allowed; }
+        .bank-link-feedback[data-error] { color: #a51723; }
+        .bank-link-feedback:empty { display: none; }
         .profile-actions .btn-primary { min-height: 50px; padding: 0 20px; border-radius: 7px; background: var(--ink); border-color: var(--ink); font-size: 18px; font-weight: 800; }
         .profile-saved { color: #047857; font-weight: 800; }
         .password-card { display: none; margin-top: 18px; }

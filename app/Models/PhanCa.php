@@ -71,4 +71,9 @@ class PhanCa extends Model
     {
         return $this->belongsTo(NhanVien::class, 'nhan_vien_id');
     }
+
+    public function chotThuNgan()
+    {
+        return $this->hasOne(ChotCaThuNgan::class, 'phan_ca_id');
+    }
 }

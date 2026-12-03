@@ -1,0 +1,96 @@
+.cashier-shell .cashier-workspace { min-width:0; }
+#cashier-live-content[aria-busy="true"] { opacity:.65; pointer-events:none; }
+.cashier-shell .cashier-ticket-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; margin-bottom:24px; }
+.cashier-shell .cashier-ticket-list { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:20px; }
+.cashier-shell .printed-ticket { width:min(100%,380px); text-align:center; background:#fff; color:#172033; }
+.cashier-shell .printed-ticket .ticket-code { font-size:20px; font-weight:700; overflow-wrap:anywhere; }
+.cashier-shell .printed-ticket .qr-box { display:inline-flex; padding:12px; background:#fff; border:1px solid #d1d5db; }
+.cashier-shell .printed-ticket .qr-box svg { display:block; max-width:100%; height:auto; }
+.cashier-shell .printed-ticket .muted { color:#475569; }
+.cashier-shell .cashier-detail .printed-ticket table { table-layout:fixed; background:#fff; color:#172033; }
+.cashier-shell .cashier-detail .printed-ticket :is(th,td) { background:#fff; color:#172033; border-color:#d1d5db; padding:8px; overflow-wrap:anywhere; }
+.cashier-shell .printed-ticket th { width:38%; }
+.cashier-shell .admin-main .cashier-detail .printed-ticket,
+.cashier-shell .admin-main .cashier-detail .printed-ticket :is(table,tr,th,td),
+.cashier-shell .admin-main .cashier-detail .printed-ticket tr:hover td,
+.cashier-shell .admin-main .cashier-detail .printed-ticket tr:hover td strong { background:#fff !important; color:#172033 !important; border-color:#d1d5db !important; }
+@media print {
+    .cashier-shell { background:#fff; }
+    .cashier-shell :is(.sidebar,.admin-topbar,.seller-menu-backdrop,.admin-skip-link,dialog),
+    .cashier-shell .admin-main > :not(#cashier-live-content),
+    .cashier-shell #cashier-live-content > :not(.cashier-workspace),
+    .cashier-shell .cashier-workspace > :not(.cashier-ticket-section),
+    .cashier-shell .cashier-ticket-heading { display:none !important; }
+    .cashier-shell :is(.admin-shell,.admin-workspace,.admin-main,#cashier-live-content,.cashier-workspace,.cashier-ticket-section,.cashier-ticket-list) { display:block !important; width:auto; max-width:none; min-height:0; margin:0; padding:0; border:0; box-shadow:none; overflow:visible; background:#fff; }
+    .cashier-shell .cashier-detail .cashier-ticket-section { background:#fff !important; border:0 !important; }
+    .cashier-shell .admin-main .cashier-detail .printed-ticket { width:80mm; margin:0; padding:5mm; border:0 !important; border-radius:0; box-shadow:none; overflow:visible; break-after:page; page-break-after:always; break-inside:avoid; }
+    .cashier-shell .printed-ticket:last-child { break-after:auto; page-break-after:auto; }
+    .cashier-shell .printed-ticket .qr-box { padding:4mm; border:0; }
+    .cashier-shell .printed-ticket .qr-box svg { width:42mm; height:42mm; }
+}
+.cashier-shell .cashier-scan-panel { display:grid; gap:18px; border-color:#a07e2c; }
+.cashier-shell .cashier-scan-heading { display:flex; align-items:flex-start; gap:14px; }
+.cashier-shell .cashier-scan-heading h2 { margin:0 0 8px; font-size:19px; }
+.cashier-shell .cashier-scan-heading p { line-height:1.7; }
+.cashier-shell .cashier-scan-icon { display:grid; place-items:center; padding:12px; border-radius:10px; color:var(--primary); background:#f4bd2418; }
+.cashier-shell .cashier-scan-help { margin:0; font-size:12px; line-height:1.7; color:var(--muted); }
+.cashier-shell .cashier-manual-lookup { border-top:1px solid var(--line); padding-top:16px; }
+.cashier-shell .cashier-manual-lookup summary { cursor:pointer; color:var(--text); font-size:13px; }
+.cashier-shell .cashier-manual-lookup[open] summary { margin-bottom:16px; }
+.cashier-shell .sidebar-footer strong { color:var(--text); }
+.cashier-shell .cashier-queue-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.cashier-shell .seller-head { display:grid; gap:22px; }
+.cashier-shell .work-tabs { overflow-x:auto; }
+.cashier-shell .work-tabs>a { flex-shrink:0; }
+.cashier-shell .actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0; }
+.cashier-shell .actions form { margin:0; }
+.cashier-shell .actions :is(button,a),.cashier-shell .cashier-table .btn-primary { display:inline-flex; align-items:center; justify-content:center; min-height:40px; border:1px solid var(--line); border-radius:7px; padding:10px 16px; background:var(--panel-bg); color:var(--text); font:inherit; font-size:12px; font-weight:600; text-decoration:none; cursor:pointer; }
+.cashier-shell .actions button:disabled { opacity:.5; cursor:not-allowed; }
+.cashier-shell .actions label { color:var(--muted); font-size:12px; }
+.cashier-shell :is(a,button,input):focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+.cashier-shell .actions .btn-danger { background:#ec7b8518; border-color:#ec7b8560; color:#ec7b85; }
+.cashier-shell .seller-stat.cashier-personal-stat { display:flex; flex-direction:column-reverse; gap:10px; padding:18px; background:var(--admin-bg); }
+.cashier-shell .cashier-personal-stat>span { margin:0; }
+.cashier-shell .cashier-personal-stat>strong { font-size:24px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.cashier-shell .work-alert,.cashier-shell .cashier-notice,.cashier-shell .cashier-error { padding:14px 16px; border:1px solid var(--line); border-radius:8px; font-size:13px; line-height:1.7; }
+.cashier-shell .work-alert { color:var(--text); background:#f4bd2410; border-color:#a07e2c; }
+.cashier-shell .work-alert[hidden] { display:none; }
+.cashier-shell .cashier-notice { color:var(--text); background:#32c69e18; border-color:#32b98f; }
+.cashier-shell .cashier-error { color:var(--text); background:#f06c7418; border-color:#ec7b85; padding-left:34px; }
+.cashier-shell .qr-scanner { max-width:480px; }
+.cashier-shell .qr-scanner[hidden] { display:none; }
+.cashier-shell .qr-scanner video { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; background:#111827; border:1px solid var(--line); border-radius:8px; }
+.cashier-shell .qr-scan-status { margin:0; color:var(--muted); font-size:13px; line-height:1.6; }
+.cashier-shell .qr-scan-status:empty { display:none; }
+.cashier-shell .qr-scan-error { color:#ec7b85; }
+.cashier-shell .cashier-list-heading { padding:20px 24px; }
+.cashier-shell .cashier-table table { min-width:1040px; }
+.cashier-shell .cashier-table td { vertical-align:middle; line-height:1.6; }
+.cashier-shell .order-time { white-space:nowrap; color:var(--muted); font-size:11px; }
+.cashier-shell .badge:not(.success):not(.warning):not(.danger) { color:var(--muted); background:var(--admin-bg); border:1px solid var(--line); }
+.cashier-shell .cashier-table .admin-pagination { margin:20px 24px; }
+.cashier-shell .cashier-detail .panel { overflow-x:auto; }
+.cashier-shell .cashier-detail :is(h2,h3) { margin:0 0 18px; font-size:18px; }
+.cashier-shell .cashier-detail .badge+h2 { margin-top:14px; }
+.cashier-shell .cashier-detail p { line-height:1.8; }
+.cashier-shell .cashier-detail table { width:100%; border-collapse:collapse; font-size:13px; }
+.cashier-shell .cashier-detail :is(th,td) { padding:14px 12px; text-align:left; border-bottom:1px solid var(--line); line-height:1.6; }
+.cashier-shell .cashier-detail th { color:var(--muted); font-weight:600; }
+.cashier-shell .cashier-order-summary th { width:180px; }
+.cashier-shell .cashier-detail-table table { min-width:760px; }
+.cashier-shell .cashier-detail .staff-seat-legend,.cashier-shell .cashier-detail .staff-seat-row-name { color:var(--muted); }
+[data-admin-theme="light"] .cashier-shell :is(.qr-scan-error,.actions .btn-danger) { color:#a1263e; }
+@media(max-width:600px) {
+    .cashier-shell .cashier-queue-stats { grid-template-columns:1fr; }
+    .cashier-shell .seller-head { gap:18px; }
+    .cashier-shell .cashier-list-heading { padding:18px 16px; }
+    .cashier-shell .cashier-order-summary th { width:110px; }
+    .cashier-shell .cashier-detail :is(th,td) { padding:12px 8px; }
+}
+
+.cashier-shell .cashier-refund-panel { display:grid; gap:16px; }
+.cashier-shell .cashier-refund-form { display:grid; gap:16px; }
+.cashier-shell .cashier-refund-form textarea { width:100%; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--admin-bg); color:var(--text); font:inherit; }
+.cashier-shell .cashier-refund-confirm { display:flex; gap:10px; align-items:center; font-size:13px; }
+.cashier-shell .cashier-refund-form input[type=checkbox] { width:18px; height:18px; accent-color:var(--primary); }
+.cashier-shell .work-tabs { flex-wrap:wrap; row-gap:14px; }

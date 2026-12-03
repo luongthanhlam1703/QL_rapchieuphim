@@ -48,12 +48,17 @@
             <nav class="admin-navigation" aria-label="Chức năng quản trị">
                 <p class="nav-heading">Tổng quan</p>
                 <a class="nav-link {{ request()->routeIs('admin.thongke.*') ? 'active' : '' }}" href="{{ route('admin.thongke.index') }}">@include('admin.partials.icon', ['name' => 'grid']) Thống kê & Báo cáo</a>
-                <p class="nav-heading">Quản lý nội dung</p>
-                <a class="nav-link {{ request()->routeIs('admin.phim.*') ? 'active' : '' }}" href="{{ route('admin.phim.index') }}">@include('admin.partials.icon', ['name' => 'film']) Quản lý phim</a>
-                <a class="nav-link {{ request()->routeIs('admin.tag.*') ? 'active' : '' }}" href="{{ route('admin.tag.index') }}">@include('admin.partials.icon', ['name' => 'tag']) Quản lý thể loại / tag</a>
-                <a class="nav-link {{ request()->routeIs('admin.suatchieu.*') ? 'active' : '' }}" href="{{ route('admin.suatchieu.index') }}">@include('admin.partials.icon', ['name' => 'calendar']) Quản lý suất chiếu</a>
-                <a class="nav-link {{ request()->routeIs('admin.danhgia.*') ? 'active' : '' }}" href="{{ route('admin.danhgia.index') }}">@include('admin.partials.icon', ['name' => 'star']) Quản lý đánh giá</a>
+                <a class="nav-link {{ request()->routeIs('admin.nhatky.*') ? 'active' : '' }}" href="{{ route('admin.nhatky.index') }}">@include('admin.partials.icon', ['name' => 'shield']) Nhật ký quản trị</a>
+                <details class="nav-group" @if (request()->routeIs('admin.phim.*', 'admin.tag.*', 'admin.danhgia.*')) open @endif>
+                    <summary class="nav-link">@include('admin.partials.icon', ['name' => 'film']) Quản lý nội dung</summary>
+                    <div class="nav-children">
+                        <a class="nav-link {{ request()->routeIs('admin.phim.*') ? 'active' : '' }}" href="{{ route('admin.phim.index') }}">Quản lý phim</a>
+                        <a class="nav-link {{ request()->routeIs('admin.tag.*') ? 'active' : '' }}" href="{{ route('admin.tag.index') }}">Thể loại và thẻ</a>
+                        <a class="nav-link {{ request()->routeIs('admin.danhgia.*') ? 'active' : '' }}" href="{{ route('admin.danhgia.index') }}">Quản lý đánh giá</a>
+                    </div>
+                </details>
                 <p class="nav-heading">Vận hành rạp</p>
+                <a class="nav-link {{ request()->routeIs('admin.suatchieu.*') ? 'active' : '' }}" href="{{ route('admin.suatchieu.index') }}">@include('admin.partials.icon', ['name' => 'calendar']) Quản lý suất chiếu</a>
                 <details class="nav-group" @if ($rapOpen) open @endif>
                     <summary class="nav-link">@include('admin.partials.icon', ['name' => 'building']) Cụm rạp & Phòng chiếu</summary>
                     <div class="nav-children"><a class="nav-link {{ $rapOpen ? 'active' : '' }}" href="{{ route('admin.chinhanh.index') }}">Quản lý chi nhánh</a></div>

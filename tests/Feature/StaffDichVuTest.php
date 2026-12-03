@@ -54,12 +54,12 @@ class StaffDichVuTest extends TestCase
         $this->actingAs($nhanVien, 'staff')
             ->get(route('staff.dichvu.tracuu', ['ma_ve' => 'a@example.test']))
             ->assertOk()
-            ->assertSee('Ma ve: A000000001');
+            ->assertSee('Mã vé: A000000001');
 
         $this->actingAs($nhanVien, 'staff')
             ->get(route('staff.dichvu.tracuu', ['ma_ve' => 'b@example.test']))
             ->assertOk()
-            ->assertSee('Khong tim thay ve');
+            ->assertSee('Không tìm thấy vé');
     }
 
     public function test_service_staff_cannot_deliver_combo_from_another_branch(): void
@@ -95,7 +95,7 @@ class StaffDichVuTest extends TestCase
             ->assertSessionHasErrors('loi');
     }
 
-    public function test_manager_dashboard_shows_service_stats_by_staff(): void
+    public function test_manager_statistics_shows_service_stats_by_staff(): void
     {
         $chiNhanh = $this->branch();
         $quanLy = $this->staff('quan_ly', $chiNhanh->id);
@@ -108,9 +108,9 @@ class StaffDichVuTest extends TestCase
         ]);
 
         $this->actingAs($quanLy, 'staff')
-            ->get(route('staff.quan_ly'))
+            ->get(route('staff.quanly.thongke'))
             ->assertOk()
-            ->assertSee('Dịch vụ theo nhân viên')
+            ->assertSee('Dịch vụ')
             ->assertSee('Dich Vu Test');
     }
 

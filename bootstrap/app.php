@@ -29,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['account_number', 'otp']);
+
         $exceptions->render(function (\Illuminate\Auth\AuthenticationException $exception, \Illuminate\Http\Request $request) {
             if ($request->is('admin', 'admin/*', 'staff', 'staff/*')) {
                 return StaffIdleSession::expiredResponse($request);

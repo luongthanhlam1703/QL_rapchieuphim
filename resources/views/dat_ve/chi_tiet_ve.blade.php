@@ -8,6 +8,10 @@
     <link rel="stylesheet" href="{{ asset('css/ticket-detail.css') }}?v={{ filemtime(public_path('css/ticket-detail.css')) }}">
 @endpush
 
+@push('scripts')
+    <script type="module" src="{{ asset('js/ticket-cancellation.js') }}?v={{ filemtime(public_path('js/ticket-cancellation.js')) }}"></script>
+@endpush
+
 @section('noi_dung')
     @php
         $suatChieu = $ve->suatChieu;
@@ -23,9 +27,12 @@
         $ngayChieu = $ve->bill_ngay_chieu ?: $suatChieu?->ngay_chieu;
         $gioChieu = $ve->bill_gio_chieu ?: $suatChieu?->gio_bat_dau;
         $gheNgoi = $ve->bill_ghe_ngoi ?: $ve->ghe?->ky_hieu_ghe;
-        $coTheHuy = in_array($ve->trang_thai, ['cho_thanh_toan', 'da_thanh_toan'], true)
+        $coTheHuyGiuCho = $ve->trang_thai === 'cho_thanh_toan'
             && ! $ve->da_soat_ve && $suatChieu
             && now()->diffInHours(app(\App\Services\SuatChieuKhaDungService::class)->thoiGianBatDau($suatChieu), false) >= 2;
+        $lyDoKhongTheTra = app(\App\Services\HuyVeService::class)->lyDoKhongTheYeuCau($ve);
+        $dangChoHuy = $ve->trang_thai === 'da_thanh_toan' && $ve->huy_cho_xac_nhan_den;
+        $phieuHoan = $ve->phieuHoanTienNhom ?? $ve->phieuHoanTien;
     @endphp
     @php
         $tenPhim = $ve->bill_ten_phim ?: $suatChieu?->phim?->ten_phim ?: 'Thông tin phim đang cập nhật';
@@ -124,25 +131,46 @@
                 <div class="ticket-section-icon"><svg class="ticket-icon" aria-hidden="true"><use href="#ticket-bell"/></svg></div>
                 <div class="ticket-note-content">
                     <h2 id="ticket-note-title">Ghi chú vé</h2>
-                    @if ($coTheHuy)
+                    @if ($dangChoHuy)
+                        <div class="ticket-cancel-warning" data-ticket-cancel-status-url="{{ route('datve.trangthaihuy', $ve) }}">
+                            <p><strong>Đang chờ hủy · <span data-ticket-cancel-seconds="{{ $ve->giayChoHuyConLai() }}">{{ gmdate('i:s', $ve->giayChoHuyConLai()) }}</span></strong></p>
+                            <p>Vé sẽ tự động hủy sau 60 giây nếu bạn không chọn. Các ghế của vé vẫn được giữ trong lúc chờ.</p>
+                            <p data-ticket-cancel-feedback role="status"></p>
+                            <div class="ticket-note-actions">
+                                <form method="POST" action="{{ route('datve.giuve', $ve) }}">@csrf<button class="btn" type="submit">Giữ vé</button></form>
+                                <form method="POST" action="{{ route('datve.xacnhanhuy', $ve) }}">@csrf<button class="btn btn-danger" type="submit">Xác nhận hủy ngay</button></form>
+                            </div>
+                        </div>
+                    @elseif ($lyDoKhongTheTra === null || $coTheHuyGiuCho)
                         <p>Bạn có thể hủy vé trước giờ chiếu ít nhất 2 tiếng khi vé chưa được soát.</p>
-                        @if ($ve->trang_thai === 'da_thanh_toan')<p class="ticket-note-secondary">Vé đã thanh toán cần nhân viên xem xét hoàn tiền; hệ thống không hoàn tiền tự động.</p>@endif
                     @elseif ($ve->trang_thai === 'da_huy')
                         <p>Vé đã hủy và không có giá trị vào rạp. {{ $ve->ly_do_huy }}</p>
+                        @if ($phieuHoan)
+                            <p><strong>Hoàn tiền · {{ $phieuHoan->tenTrangThai() }} · {{ number_format($phieuHoan->so_tien_hoan, 0, ',', '.') }} đ</strong></p>
+                            @if ($phieuHoan->ghi_chu_xu_ly)<p>Lý do từ chối: {{ $phieuHoan->ghi_chu_xu_ly }}</p>@endif
+                        @elseif ($ve->hoanTien)
+                            <p><strong>Đã hoàn tại quầy · {{ number_format($ve->hoanTien->so_tien, 0, ',', '.') }} đ</strong></p>
+                        @endif
                     @elseif ($ve->trang_thai === 'da_thanh_toan')
-                        <p>{{ $ve->da_soat_ve ? 'Vé đã được sử dụng, không thể hủy.' : 'Vé không còn trong thời gian được phép hủy.' }}</p>
+                        <p>{{ $lyDoKhongTheTra }}</p>
                     @else
                         <p>Vui lòng hoàn tất thanh toán trong thời gian giữ ghế.</p>
                     @endif
                     <p class="ticket-note-secondary">Ngày đặt: {{ $ve->created_at?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y · H:i') ?: 'Đang cập nhật' }}</p>
                     @if ($ngayGiaoDich)<p class="ticket-note-secondary">Ngày thanh toán: {{ $ngayGiaoDich }}</p>@endif
                     <div class="ticket-note-actions">
+                        @if ($veConHieuLuc)
+                            <a class="btn" href="{{ route('datve.chitietve', $veConHieuLuc) }}">Xem các ghế còn hiệu lực của vé này</a>
+                        @endif
                         @if ($ve->trang_thai === 'cho_thanh_toan')<a class="btn btn-primary" href="{{ route('datve.thanhtoan', ['ids' => $idsThanhToan]) }}">Tiếp tục thanh toán đơn</a>@endif
-                        @if ($coTheHuy)
-                            <form method="POST" action="{{ route('datve.huyve', $ve) }}" onsubmit="return confirm('Bạn có chắc muốn hủy vé này?');">
+                        @if ($lyDoKhongTheTra === null)
+                            <button class="btn btn-danger" type="button" data-ticket-return-open aria-haspopup="dialog" aria-controls="ticket-return-dialog">Yêu cầu trả vé</button>
+                            @include('dat_ve.partials.yeu_cau_tra_ve')
+                        @elseif ($coTheHuyGiuCho)
+                            <form method="POST" action="{{ route('datve.huyve', $ve) }}" onsubmit="return confirm('Bạn có chắc muốn hủy giữ chỗ?');">
                                 @csrf
                                 @method('DELETE')
-                                <button class="btn btn-danger" type="submit">{{ $ve->trang_thai === 'cho_thanh_toan' ? 'Hủy giữ chỗ' : 'Hủy vé' }}</button>
+                                <button class="btn btn-danger" type="submit">Hủy giữ chỗ</button>
                             </form>
                         @endif
                     </div>

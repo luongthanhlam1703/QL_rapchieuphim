@@ -109,17 +109,25 @@ class SuatChieuKhaDungService
         ?int $boQuaSuatChieuId = null
     ): ?SuatChieu {
         $batDauMoi = Carbon::parse($ngayChieu . ' ' . $gioBatDau, self::TIMEZONE_RAP);
-        $ketThucMoiCoDonPhong = Carbon::parse($ngayChieu . ' ' . $gioKetThuc, self::TIMEZONE_RAP)->addMinutes(15);
+        $ketThucMoiCoDonPhong = Carbon::parse($ngayChieu . ' ' . $gioKetThuc, self::TIMEZONE_RAP);
+        if ($ketThucMoiCoDonPhong->lte($batDauMoi)) {
+            $ketThucMoiCoDonPhong->addDay();
+        }
+        $ketThucMoiCoDonPhong->addMinutes(15);
 
         return SuatChieu::with('phim')
             ->where('phong_chieu_id', $phongChieuId)
-            ->whereDate('ngay_chieu', $ngayChieu)
+            ->whereBetween('ngay_chieu', [$batDauMoi->copy()->subDay()->toDateString(), $ketThucMoiCoDonPhong->toDateString()])
             ->when($boQuaSuatChieuId, fn ($query) => $query->where('id', '!=', $boQuaSuatChieuId))
             ->orderBy('gio_bat_dau')
             ->get()
-            ->first(function (SuatChieu $suatChieu) use ($ngayChieu, $batDauMoi, $ketThucMoiCoDonPhong) {
-                $batDauCu = Carbon::parse($ngayChieu . ' ' . $suatChieu->gio_bat_dau, self::TIMEZONE_RAP);
-                $ketThucCuCoDonPhong = Carbon::parse($ngayChieu . ' ' . $suatChieu->gio_ket_thuc, self::TIMEZONE_RAP)->addMinutes(15);
+            ->first(function (SuatChieu $suatChieu) use ($batDauMoi, $ketThucMoiCoDonPhong) {
+                $batDauCu = $this->thoiGianBatDau($suatChieu);
+                $ketThucCuCoDonPhong = Carbon::parse($batDauCu->toDateString() . ' ' . $suatChieu->gio_ket_thuc, self::TIMEZONE_RAP);
+                if ($ketThucCuCoDonPhong->lte($batDauCu)) {
+                    $ketThucCuCoDonPhong->addDay();
+                }
+                $ketThucCuCoDonPhong->addMinutes(15);
 
                 return $batDauMoi->lt($ketThucCuCoDonPhong)
                     && $ketThucMoiCoDonPhong->gt($batDauCu);

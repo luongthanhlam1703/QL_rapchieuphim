@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\BankLinkController;
+use App\Http\Controllers\BaoPhongPaymentController;
+use App\Http\Controllers\DatBaoPhongController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PhimController;
 use App\Http\Controllers\DatVeController;
@@ -19,11 +22,14 @@ use App\Http\Controllers\Admin\ThongKeController as AdminThongKeController;
 use App\Http\Controllers\Admin\VeGiamGiaController as AdminVeGiamGiaController;
 use App\Http\Controllers\Staff\CaCuaToiController;
 use App\Http\Controllers\Staff\BanVeController;
+use App\Http\Controllers\Staff\BaoPhongController as StaffBaoPhongController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
 use App\Http\Controllers\Staff\DichVuController;
 use App\Http\Controllers\Staff\KyThuatController;
 use App\Http\Controllers\Staff\LoginController;
 use App\Http\Controllers\Staff\NhatKyDangNhapController;
+use App\Http\Controllers\Staff\NhatKyThaoTacController;
+use App\Http\Controllers\Staff\SuatChieuController as ManagerSuatChieuController;
 use App\Http\Controllers\Staff\PhanCaController;
 use App\Http\Controllers\Staff\QuanLyBaoTriController;
 use App\Http\Controllers\Staff\QuanLyNhanVienController;
@@ -53,6 +59,21 @@ Route::middleware(['auth:staff', 'staff.active'])->group(function () {
     Route::get('/staff/chu', [StaffDashboardController::class, 'chu'])->middleware('staff.role:chu')->name('staff.chu');
     Route::get('/staff/quan-ly', [StaffDashboardController::class, 'quanLy'])->middleware(['staff.role:quan_ly', 'manager.branch'])->name('staff.quan_ly');
     Route::middleware(['staff.role:quan_ly', 'manager.branch'])->prefix('staff/quan-ly')->name('staff.quanly.')->group(function () {
+        Route::get('/sao-chep-lich/{loai}', [\App\Http\Controllers\Staff\SaoChepLichController::class, 'xem'])
+            ->whereIn('loai', ['suat-chieu', 'ca-lam'])->name('saochep.xem');
+        Route::post('/sao-chep-lich/{loai}', [\App\Http\Controllers\Staff\SaoChepLichController::class, 'luu'])
+            ->whereIn('loai', ['suat-chieu', 'ca-lam'])->name('saochep.luu');
+        Route::get('/bao-phong', [StaffBaoPhongController::class, 'index'])->name('baophong.index');
+        Route::get('/bao-phong/{datBaoPhong}', [StaffBaoPhongController::class, 'show'])->name('baophong.show');
+        Route::post('/bao-phong/{datBaoPhong}/bao-gia', [StaffBaoPhongController::class, 'baoGia'])->name('baophong.baogia');
+        Route::post('/bao-phong/{datBaoPhong}/trang-thai', [StaffBaoPhongController::class, 'trangThai'])->name('baophong.trangthai');
+        Route::post('/bao-phong/{datBaoPhong}/doi-soat', [StaffBaoPhongController::class, 'doiSoat'])->name('baophong.doisoat');
+        Route::get('/chot-ca-thu-ngan', [\App\Http\Controllers\Staff\ChotCaThuNganController::class, 'danhSach'])->name('chotca.index');
+        Route::get('/chot-ca-thu-ngan/{phanCa}', [\App\Http\Controllers\Staff\ChotCaThuNganController::class, 'xem'])->name('chotca.show');
+        Route::post('/chot-ca-thu-ngan/{phanCa}/xac-nhan', [\App\Http\Controllers\Staff\ChotCaThuNganController::class, 'xacNhan'])->name('chotca.xacnhan');
+        Route::get('/suat-chieu', [ManagerSuatChieuController::class, 'index'])->name('suatchieu.index');
+        Route::get('/suat-chieu/them-moi', [ManagerSuatChieuController::class, 'themMoi'])->name('suatchieu.themmoi');
+        Route::post('/suat-chieu', [ManagerSuatChieuController::class, 'luu'])->name('suatchieu.luu');
         Route::get('/nhan-su', [\App\Http\Controllers\Staff\NhanSuController::class, 'index'])->name('nhansu');
         Route::get('/yeu-cau-ca', [\App\Http\Controllers\Staff\YeuCauCaController::class, 'index'])->name('yeucau.index');
         Route::post('/yeu-cau-ca/{yeuCau}/duyet', [\App\Http\Controllers\Staff\YeuCauCaController::class, 'duyet'])->name('yeucau.duyet');
@@ -60,6 +81,7 @@ Route::middleware(['auth:staff', 'staff.active'])->group(function () {
         Route::get('/thong-bao/da-gui', [\App\Http\Controllers\Staff\ThongBaoController::class, 'daGui'])->name('thongbao.dagui');
         Route::get('/thong-ke', [StaffDashboardController::class, 'thongKe'])->name('thongke');
         Route::get('/nhat-ky-dang-nhap', [NhatKyDangNhapController::class, 'index'])->name('nhatky');
+        Route::get('/lich-su-thay-doi', [NhatKyThaoTacController::class, 'index'])->name('lichsu');
         Route::get('/phong-su-co', [QuanLyBaoTriController::class, 'danhSach'])->name('baotri.danhsach');
         Route::post('/phong-su-co/{baoTri}/xac-nhan-tam-dung', [QuanLyBaoTriController::class, 'xacNhanTamDung'])->name('baotri.tamdung');
         Route::post('/phong-su-co/{baoTri}/tu-choi', [QuanLyBaoTriController::class, 'tuChoi'])->name('baotri.tuchoi');
@@ -91,19 +113,35 @@ Route::middleware(['auth:staff', 'staff.active'])->group(function () {
         Route::post('/ve/{ve}/huy', [BanVeController::class, 'huy'])->name('huy');
     });
 
+    Route::middleware('staff.role:thu_ngan')->prefix('staff/thu-ngan/chot-ca')->name('staff.thungan.chotca.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Staff\ChotCaThuNganController::class, 'danhSach'])->name('index');
+        Route::get('/{phanCa}', [\App\Http\Controllers\Staff\ChotCaThuNganController::class, 'xem'])->name('show');
+        Route::post('/{phanCa}', [\App\Http\Controllers\Staff\ChotCaThuNganController::class, 'gui'])->name('gui');
+    });
     Route::middleware(['staff.role:thu_ngan', 'staff.shift'])->prefix('staff/thu-ngan')->name('staff.thungan.')->group(function () {
         Route::get('/', [ThuNganController::class, 'index'])->name('index');
+        Route::get('/bao-phong', [StaffBaoPhongController::class, 'thuNgan'])->name('baophong.index');
+        Route::post('/bao-phong/{datBaoPhong}/xac-nhan', [StaffBaoPhongController::class, 'xacNhanThu'])->name('baophong.xacnhan');
+        Route::get('/hoan-tien', [ThuNganController::class, 'danhSachHoanTien'])->name('hoantien.index');
+        Route::post('/hoan-tien/{phieu}/nhan', [ThuNganController::class, 'nhanPhieuHoanTien'])->name('hoantien.nhan');
+        Route::post('/hoan-tien/{phieu}/hoan-tat', [ThuNganController::class, 'hoanTatPhieuHoanTien'])->name('hoantien.hoantat');
+        Route::post('/hoan-tien/{phieu}/tu-choi', [ThuNganController::class, 'tuChoiPhieuHoanTien'])->name('hoantien.tuchoi');
+        Route::get('/hoan-tien/{phieu}/anh', [ThuNganController::class, 'taiAnhPhieuHoanTien'])->name('hoantien.anh');
         Route::get('/ve/{ve}/in', [ThuNganController::class, 'inVe'])->name('inve');
         Route::get('/{ve}', [ThuNganController::class, 'chiTiet'])->name('chitiet');
         Route::post('/{ve}/xac-nhan', [ThuNganController::class, 'xacNhan'])->name('xacnhan');
+        Route::post('/{ve}/hoan-tien', [ThuNganController::class, 'hoanTien'])->name('hoantien');
         Route::post('/{ve}/huy', [ThuNganController::class, 'huy'])->name('huy');
     });
     Route::middleware(['staff.role:nhan_vien_dich_vu', 'staff.shift'])->group(function () {
         Route::get('/staff/dich-vu', [DichVuController::class, 'index'])->name('staff.dich_vu');
         Route::get('/staff/dich-vu/tra-cuu', [DichVuController::class, 'traCuu'])->name('staff.dichvu.tracuu');
+        Route::post('/staff/dich-vu/don/{ve}/giao', [DichVuController::class, 'giaoNhieu'])->name('staff.dichvu.giaonhieu');
+        Route::patch('/staff/dich-vu/{veCombo}/chuan-bi', [DichVuController::class, 'chuanBi'])->name('staff.dichvu.chuanbi');
         Route::match(['post', 'patch'], '/staff/dich-vu/{veCombo}/giao', [DichVuController::class, 'giao'])->name('staff.dichvu.giao');
     });
     Route::middleware(['staff.role:nhan_vien_soat_ve', 'staff.shift'])->group(function () {
+        Route::post('/staff/soat-ve/quet', [SoatVeController::class, 'quet'])->name('staff.soatve.quet');
         Route::get('/staff/soat-ve', [SoatVeController::class, 'index'])->name('staff.soat_ve');
         Route::post('/staff/soat-ve/{ve}/xac-nhan', [SoatVeController::class, 'xacNhan'])->name('staff.soatve.xacnhan');
         Route::post('/staff/soat-ve/don/{donThanhToan}/xac-nhan', [SoatVeController::class, 'xacNhanDon'])->name('staff.soatve.xacnhandon');
@@ -117,6 +155,7 @@ Route::middleware(['auth:staff', 'staff.active'])->group(function () {
 
     Route::prefix('admin')->name('admin.')->middleware('staff.role:admin')->group(function () {
         Route::get('/thong-ke', [AdminThongKeController::class, 'index'])->name('thongke.index');
+        Route::get('/nhat-ky', [\App\Http\Controllers\Admin\NhatKyQuanTriController::class, 'index'])->name('nhatky.index');
 
         Route::get('/tag', [AdminTagController::class, 'index'])->name('tag.index');
         Route::post('/tag', [AdminTagController::class, 'store'])->name('tag.store');
@@ -185,7 +224,7 @@ Route::middleware(['auth:staff', 'staff.active'])->group(function () {
 });
 
 Route::get('/', function () {
-    $phimsDangChieu = \App\Models\Phim::with('tags')
+    $phimsDangChieu = \App\Models\Phim::trongDanhMuc()->with('tags')
         ->whereIn('trang_thai', ['dang_chieu', 'sap_chieu'])
         ->latest()
         ->take(6)
@@ -202,9 +241,22 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/profile/bank-link/otp', [BankLinkController::class, 'send'])
+        ->middleware('throttle:10,1,bank-link-send')->name('profile.bank-link.otp');
+    Route::post('/profile/bank-link', [BankLinkController::class, 'confirm'])->name('profile.bank-link.confirm');
 });
 
 require __DIR__.'/auth.php';
+
+Route::prefix('dat-bao-phong')->name('baophong.')->group(function () {
+    Route::get('/', [DatBaoPhongController::class, 'create'])->name('create');
+    Route::post('/', [DatBaoPhongController::class, 'store'])->middleware('throttle:5,1')->name('store');
+    Route::get('/cua-toi', [DatBaoPhongController::class, 'index'])->middleware('auth')->name('index');
+    Route::get('/ket-qua-thanh-toan', [BaoPhongPaymentController::class, 'ketQua'])->name('payment.return');
+    Route::get('/{datBaoPhong}', [DatBaoPhongController::class, 'show'])->where('datBaoPhong', 'BP-[A-Z0-9]{14}')->name('show');
+    Route::post('/{datBaoPhong}/chap-nhan', [DatBaoPhongController::class, 'chapNhan'])->name('chapnhan');
+    Route::post('/{datBaoPhong}/thanh-toan', [BaoPhongPaymentController::class, 'batDau'])->middleware('throttle:10,1')->name('payment.start');
+});
 
 // phim
 Route::get('/phim', [PhimController::class, 'danhSach'])->name('phim.danh_sach');
@@ -212,7 +264,8 @@ Route::get('/phim/{phim}', [PhimController::class, 'chiTiet'])->name('phim.chi_t
 
 Route::get('/lich-chieu', function () {
     $homNay = Carbon::today();
-    $suatDauTien = SuatChieu::whereDate('ngay_chieu', '>=', $homNay)
+    $suatChieuCongKhai = SuatChieu::whereHas('phim', fn ($query) => $query->trongDanhMuc());
+    $suatDauTien = (clone $suatChieuCongKhai)->whereDate('ngay_chieu', '>=', $homNay)
         ->orderBy('ngay_chieu')
         ->first();
     $ngayDangChon = request('ngay')
@@ -220,10 +273,11 @@ Route::get('/lich-chieu', function () {
         : Carbon::parse($suatDauTien?->ngay_chieu ?? $homNay);
 
     $tatCaChiNhanhs = ChiNhanh::with('khuVuc')->withCount(['phongChieus as so_suat_chieu' => function ($query) use ($ngayDangChon) {
-        $query->whereHas('suatChieus', fn ($q) => $q->whereDate('ngay_chieu', $ngayDangChon));
+        $query->whereHas('suatChieus', fn ($q) => $q->whereDate('ngay_chieu', $ngayDangChon)
+            ->whereHas('phim', fn ($phim) => $phim->trongDanhMuc()));
     }])->orderBy('ten_chi_nhanh')->get();
 
-    $chiNhanhIdCoSuat = SuatChieu::with('phongChieu')
+    $chiNhanhIdCoSuat = (clone $suatChieuCongKhai)->with('phongChieu')
         ->whereDate('ngay_chieu', $ngayDangChon)
         ->orderBy('gio_bat_dau')
         ->get()
@@ -244,7 +298,7 @@ Route::get('/lich-chieu', function () {
 
     $lichChieus = collect();
     if ($chiNhanhDangChon) {
-        $lichChieus = SuatChieu::with('phim.tags', 'phongChieu.chiNhanh.khuVuc')
+        $lichChieus = (clone $suatChieuCongKhai)->with('phim.tags', 'phongChieu.chiNhanh.khuVuc')
             ->whereDate('ngay_chieu', $ngayDangChon)
             ->whereHas('phongChieu', fn ($q) => $q->where('chi_nhanh_id', $chiNhanhDangChon->id))
             ->orderBy('gio_bat_dau')
@@ -319,6 +373,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/ve-cua-toi', [DatVeController::class, 'danhSachVe'])->name('datve.danhsachve');
     Route::get('/ve-cua-toi/{ve}', [DatVeController::class, 'chiTietVe'])->name('datve.chitietve');
     Route::delete('/ve-cua-toi/{ve}/huy', [DatVeController::class, 'huyVe'])->name('datve.huyve');
+    Route::post('/ve-cua-toi/{ve}/giu-ve', [DatVeController::class, 'giuVe'])->name('datve.giuve');
+    Route::post('/ve-cua-toi/{ve}/xac-nhan-huy', [DatVeController::class, 'xacNhanHuy'])->name('datve.xacnhanhuy');
+    Route::get('/ve-cua-toi/{ve}/trang-thai-huy', [DatVeController::class, 'trangThaiHuy'])->name('datve.trangthaihuy');
     Route::get('/lich-su-giao-dich', [ProfileController::class, 'lichSuGiaoDich'])->name('profile.lichsugiaodich');
     Route::post('/thong-bao/danh-dau-da-doc', function () {
         auth()->user()->unreadNotifications->markAsRead();

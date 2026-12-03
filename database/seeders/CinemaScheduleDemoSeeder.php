@@ -86,7 +86,6 @@ class CinemaScheduleDemoSeeder extends Seeder
     {
         foreach (['A', 'B', 'C', 'D', 'E'] as $hang) {
             for ($so = 1; $so <= 6; $so++) {
-                $loai = $hang === 'E' ? 'vip' : 'thuong';
 
                 Ghe::firstOrCreate(
                     [
@@ -94,8 +93,8 @@ class CinemaScheduleDemoSeeder extends Seeder
                         'ky_hieu_ghe' => $hang . $so,
                     ],
                     [
-                        'loai_ghe' => $loai,
-                        'gia_them' => $loai === 'vip' ? 20000 : 0,
+                        'loai_ghe' => 'thuong',
+                        'gia_them' => 0,
                     ]
                 );
             }

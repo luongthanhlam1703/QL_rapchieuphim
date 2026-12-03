@@ -6,7 +6,7 @@
     @include('staff.quan_ly._menu')
 
     <div class="panel">
-        <span class="badge">Nhân sự chi nhánh</span>
+        <span class="mgr-badge" data-tone="info">Nhân sự chi nhánh</span>
         <h2>Danh sách nhân viên trong chi nhánh</h2>
         <p class="muted">Quản lý chi nhánh chỉ được thêm, sửa nhân viên vận hành trong chi nhánh của mình.</p>
 
@@ -14,7 +14,7 @@
             <a class="btn-primary" href="{{ route('staff.quanly.nhanvien.themmoi') }}">+ Thêm nhân viên</a>
         </div>
 
-        <form method="GET" action="{{ route('staff.quanly.nhanvien.danhsach') }}" class="actions">
+        <form method="GET" action="{{ route('staff.quanly.nhanvien.danhsach') }}" class="mgr-filterbar">
             <input type="text" name="keyword" value="{{ request('keyword') }}" placeholder="Tên, email, số điện thoại">
             <select name="vai_tro">
                 <option value="">Tất cả vai trò</option>
@@ -33,7 +33,7 @@
     </div>
 
     <div class="panel">
-        <table>
+        <div class="mgr-table-wrap" tabindex="0"><table class="mgr-table">
             <thead>
                 <tr>
                     <th>Họ tên</th>
@@ -59,14 +59,14 @@
                                 Chưa xếp ca
                             @endforelse
                         </td>
-                        <td>{{ $nhanVien->trang_thai === 'dang_lam' ? 'Đang làm' : 'Đã nghỉ' }}</td>
+                        <td><span class="mgr-badge" data-tone="{{ $nhanVien->trang_thai === 'dang_lam' ? 'ok' : 'info' }}">{{ $nhanVien->trang_thai === 'dang_lam' ? 'Đang làm' : 'Đã nghỉ' }}</span></td>
                         <td>
                             @include('staff.partials.trang_thai_dang_nhap', ['nhanVien' => $nhanVien])
                         </td>
                         <td>
                             <a href="{{ route('staff.quanly.nhanvien.sua', $nhanVien) }}">Sửa</a>
                             <a href="{{ route('staff.quanly.nhatky', ['nhan_vien_id' => $nhanVien->id]) }}">Nhật ký</a>
-                            <form method="POST" action="{{ route('staff.quanly.nhanvien.doitrangthai', $nhanVien) }}" style="display:inline" onsubmit="return confirm('Đổi trạng thái nhân viên này?')">
+                            <form method="POST" action="{{ route('staff.quanly.nhanvien.doitrangthai', $nhanVien) }}" class="mgr-inline-form" onsubmit="return confirm('Đổi trạng thái nhân viên này?')">
                                 @csrf
                                 @method('PATCH')
                                 <button type="submit">{{ $nhanVien->trang_thai === 'dang_lam' ? 'Cho nghỉ' : 'Cho làm lại' }}</button>
@@ -74,10 +74,10 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7">Chưa có nhân viên phù hợp.</td></tr>
+                    <tr><td colspan="7">@include('staff.quan_ly._empty', ['message' => 'Chưa có nhân viên phù hợp.'])</td></tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
         {{ $nhanViens->links(auth('staff')->user()?->vai_tro === 'quan_ly' ? 'admin.partials.pagination' : null) }}
     </div>
 @endsection

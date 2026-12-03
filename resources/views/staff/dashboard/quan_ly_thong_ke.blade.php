@@ -24,7 +24,7 @@
     <div class="stats-intro"><div><span class="stats-eyebrow">BÁO CÁO VẬN HÀNH</span><h2>Hiệu quả kinh doanh chi nhánh</h2><p>Theo dõi doanh thu, lượng vé và kết quả công việc tại chi nhánh của bạn.</p></div><span class="stats-period">@include('admin.partials.icon',['name'=>'calendar']) {{ $period }}</span></div>
     <form method="GET" action="{{ route('staff.quanly.thongke') }}" class="stats-filter panel">
         <div class="stats-filter-title">@include('admin.partials.icon',['name'=>'calendar'])<strong>Thời gian báo cáo</strong></div>
-        <div class="stats-filter-fields">
+        <div class="stats-filter-fields mgr-filterbar">
             <label for="stats-from">Từ ngày<input id="stats-from" type="date" name="tu_ngay" value="{{ $tuNgay }}" required></label>
             <label for="stats-to">Đến ngày<input id="stats-to" type="date" name="den_ngay" value="{{ $denNgay }}" required></label>
             <label for="stats-year">Năm biểu đồ tháng<input id="stats-year" type="number" name="nam" value="{{ $nam }}" min="2000" max="2100" required></label>
@@ -38,33 +38,49 @@
         <article class="stats-kpi"><div class="stats-kpi-label"><span>Vé đã soát</span>@include('admin.partials.icon',['name'=>'shield'])</div><strong>{{ $number($tongQuan['ve_da_soat']) }} <span>vé</span></strong><small>Trong số vé thanh toán của kỳ</small></article>
         <article class="stats-kpi"><div class="stats-kpi-label"><span>Nhân viên đang làm</span>@include('admin.partials.icon',['name'=>'users'])</div><strong>{{ $number($tongQuan['nhan_vien_dang_lam']) }} <span>/ {{ $number($tongQuan['so_nhan_vien']) }}</span></strong><small>Trạng thái tài khoản hiện tại</small></article>
     </div>
-    <nav class="stats-section-nav" aria-label="Các phần thống kê"><a href="#stats-revenue">Doanh thu trong kỳ</a><a href="#stats-annual">Tổng quan năm</a><a href="#stats-staff">Kết quả nhân viên</a></nav>
+    <nav class="stats-section-nav" aria-label="Các phần thống kê"><a href="#stats-revenue">Doanh thu trong kỳ</a><a href="#stats-private-bookings">Bao phòng</a><a href="#stats-annual">Tổng quan năm</a><a href="#stats-staff">Kết quả nhân viên</a></nav>
+    <section class="panel stats-card" id="stats-private-bookings">
+        <header><div><h2>Thu, hoàn và công nợ bao phòng</h2><p>{{ $period }} · Tiền thu và hoàn theo ngày giao dịch. Công nợ theo ngày chiếu của đơn đã xác nhận.</p></div></header>
+        @include('staff.dashboard.partials.stats-table', [
+            'caption' => 'Số tiền bao phòng',
+            'headers' => ['Khoản', 'Số tiền'],
+            'rows' => collect([
+                ['Tiền cọc đã thu', $money($baoCaoBaoPhong['coc'])],
+                ['Tiền tất toán sau cọc', $money($baoCaoBaoPhong['con_lai'])],
+                ['Thanh toán toàn bộ ngay', $money($baoCaoBaoPhong['toan_bo'])],
+                ['Đã hoàn khi hủy đơn', $money($baoCaoBaoPhong['da_hoan'])],
+                ['Hoàn qua đối soát cho giao dịch chưa ghi nhận thu', $money($baoCaoBaoPhong['hoan_qua_doi_soat'])],
+                ['Thu ròng của đơn bao phòng', $money($baoCaoBaoPhong['thuc_thu'])],
+                ['Còn phải thu · '.$number($baoCaoBaoPhong['so_don_con_phai_thu']).' đơn', $money($baoCaoBaoPhong['con_phai_thu'])],
+            ]),
+        ])
+    </section>
     <div class="stats-section-heading" id="stats-revenue"><div><h2>Doanh thu trong kỳ</h2><p>{{ $period }}</p></div></div>
     <div class="stats-revenue-grid">
-        <section class="panel stats-card"><header><div><h3>Doanh thu theo ngày</h3><p>10 ngày có doanh thu gần nhất trong khoảng đã chọn</p></div><span class="badge">{{ $doanhThuTheoNgay->count() }} ngày có dữ liệu</span></header>
+        <section class="panel stats-card"><header><div><h3>Doanh thu theo ngày</h3><p>10 ngày có doanh thu gần nhất trong khoảng đã chọn</p></div><span class="mgr-badge" data-tone="info">{{ $doanhThuTheoNgay->count() }} ngày có dữ liệu</span></header>
             <div class="stats-bars">
-            @forelse($days as $day)<div class="stats-bar-row"><time datetime="{{ $day->ngay }}">{{ \Carbon\Carbon::parse($day->ngay)->format('d/m') }}</time><div class="stats-track"><span style="width:{{ round(100*$day->doanh_thu/$dayMax,2) }}%"></span></div><strong>{{ $money($day->doanh_thu) }}</strong></div>
-            @empty<div class="stats-empty">@include('admin.partials.icon',['name'=>'chart'])<strong>Chưa có doanh thu</strong><p>Chọn khoảng thời gian khác để xem dữ liệu.</p></div>@endforelse
+            @forelse($days as $day)<div class="stats-bar-row"><time datetime="{{ $day->ngay }}">{{ \Carbon\Carbon::parse($day->ngay)->format('d/m') }}</time><progress class="mgr-progress" value="{{ round(100*$day->doanh_thu/$dayMax,2) }}" max="100" aria-label="Tỷ lệ doanh thu"></progress><strong>{{ $money($day->doanh_thu) }}</strong></div>
+            @empty<div class="stats-empty mgr-empty">@include('admin.partials.icon',['name'=>'chart'])<strong>Chưa có doanh thu</strong><p>Chọn khoảng thời gian khác để xem dữ liệu.</p></div>@endforelse
             </div>
             <details class="stats-data-details"><summary>Xem bảng dữ liệu theo ngày</summary>@include('staff.dashboard.partials.stats-table',['caption'=>'Doanh thu theo ngày','headers'=>['Ngày','Vé đã bán','Doanh thu'],'rows'=>collect($doanhThuTheoNgay)->map(fn($r)=>[\Carbon\Carbon::parse($r->ngay)->format('d/m/Y'),$number($r->ve_da_ban),$money($r->doanh_thu)])])</details>
         </section>
         <section class="panel stats-card"><header><div><h3>Phim đóng góp doanh thu</h3><p>5 phim có doanh thu cao nhất trong kỳ</p></div>@include('admin.partials.icon',['name'=>'film'])</header>
-            <div class="stats-movie-list">@forelse($movies->take(5) as $movie)<div class="stats-movie"><span class="stats-rank">{{ str_pad($loop->iteration,2,'0',STR_PAD_LEFT) }}</span><div><div class="stats-movie-line"><strong>{{ $movie['ten_phim'] }}</strong><b>{{ $money($movie['doanh_thu']) }}</b></div><span class="stats-movie-tickets">{{ $number($movie['ve_da_ban']) }} vé đã bán</span><div class="stats-track"><span style="width:{{ round(100*$movie['doanh_thu']/$movieMax,2) }}%"></span></div></div></div>@empty<div class="stats-empty">@include('admin.partials.icon',['name'=>'film'])<strong>Chưa có dữ liệu theo phim</strong><p>Phim có vé đã thanh toán sẽ xuất hiện ở đây.</p></div>@endforelse</div>
+            <div class="stats-movie-list">@forelse($movies->take(5) as $movie)<div class="stats-movie"><span class="stats-rank">{{ str_pad($loop->iteration,2,'0',STR_PAD_LEFT) }}</span><div><div class="stats-movie-line"><strong>{{ $movie['ten_phim'] }}</strong><b>{{ $money($movie['doanh_thu']) }}</b></div><span class="stats-movie-tickets">{{ $number($movie['ve_da_ban']) }} vé đã bán</span><progress class="mgr-progress" value="{{ round(100*$movie['doanh_thu']/$movieMax,2) }}" max="100" aria-label="Tỷ lệ doanh thu"></progress></div></div>@empty<div class="stats-empty mgr-empty">@include('admin.partials.icon',['name'=>'film'])<strong>Chưa có dữ liệu theo phim</strong><p>Phim có vé đã thanh toán sẽ xuất hiện ở đây.</p></div>@endforelse</div>
             <details class="stats-data-details"><summary>Xem tất cả {{ $movies->count() }} phim</summary>@include('staff.dashboard.partials.stats-table',['caption'=>'Doanh thu theo phim','headers'=>['Phim','Vé đã bán','Doanh thu'],'rows'=>$movies->map(fn($r)=>[$r['ten_phim'],$number($r['ve_da_ban']),$money($r['doanh_thu'])])])</details>
         </section>
     </div>
     <div class="stats-annual-grid" id="stats-annual">
-        <section class="panel stats-card"><header><div><h3>Doanh thu theo tháng</h3><p>Toàn bộ 12 tháng của năm {{ $nam }}, không giới hạn theo khoảng ngày phía trên</p></div><span class="badge">{{ $nam }}</span></header>
+        <section class="panel stats-card"><header><div><h3>Doanh thu theo tháng</h3><p>Toàn bộ 12 tháng của năm {{ $nam }}, không giới hạn theo khoảng ngày phía trên</p></div><span class="mgr-badge" data-tone="info">{{ $nam }}</span></header>
             <figure class="stats-month-chart" aria-label="Doanh thu 12 tháng năm {{ $nam }}"><div class="stats-columns">
             @for($month=1;$month<=12;$month++)@php $row=$doanhThuTheoThang->get($month); $amount=$row?->doanh_thu ?? 0; @endphp
-                <div class="stats-month" tabindex="0" role="img" aria-label="Tháng {{ $month }}: {{ $money($amount) }}, {{ $row?->ve_da_ban ?? 0 }} vé"><div class="stats-month-track"><span style="height:{{ round(100*$amount/$monthMax,2) }}%"></span></div><span class="stats-month-label">T{{ $month }}</span><span class="stats-chart-tooltip">Tháng {{ $month }}: {{ $money($amount) }} · {{ $row?->ve_da_ban ?? 0 }} vé</span></div>
+                <div class="stats-month" tabindex="0" role="img" aria-label="Tháng {{ $month }}: {{ $money($amount) }}, {{ $row?->ve_da_ban ?? 0 }} vé"><div class="stats-month-track"><meter class="mgr-month-meter" min="0" max="100" value="{{ round(100*$amount/$monthMax,2) }}" aria-label="Tỷ lệ doanh thu tháng"></meter></div><span class="stats-month-label">T{{ $month }}</span><span class="stats-chart-tooltip">Tháng {{ $month }}: {{ $money($amount) }} · {{ $row?->ve_da_ban ?? 0 }} vé</span></div>
             @endfor
             </div><figcaption>Cột cao nhất: {{ $money($doanhThuTheoThang->max('doanh_thu') ?? 0) }} · Di chuột vào cột hoặc mở bảng để xem số liệu.</figcaption></figure>
             <details class="stats-data-details"><summary>Xem số liệu 12 tháng</summary>@include('staff.dashboard.partials.stats-table',['caption'=>'Doanh thu theo tháng năm '.$nam,'headers'=>['Tháng','Vé đã bán','Doanh thu'],'rows'=>collect(range(1,12))->map(fn($m)=>['Tháng '.$m,$number($doanhThuTheoThang->get($m)?->ve_da_ban ?? 0),$money($doanhThuTheoThang->get($m)?->doanh_thu ?? 0)])])</details>
         </section>
         <section class="panel stats-card"><header><div><h3>Nguồn đặt vé</h3><p>Tỷ trọng doanh thu trong khoảng ngày đã chọn</p></div>@include('admin.partials.icon',['name'=>'receipt'])</header>
-            @forelse($doanhThuTheoNguon as $source)<div class="stats-source"><div><strong>{{ ['online'=>'Đặt vé trực tuyến','truc_tiep'=>'Bán tại quầy'][$source->nguon_dat] ?? $source->nguon_dat }}</strong><span>{{ number_format(100*$source->doanh_thu/$sourceTotal,1,',','.') }}%</span></div><div class="stats-track"><span style="width:{{ round(100*$source->doanh_thu/$sourceTotal,2) }}%"></span></div><p><span>{{ $number($source->ve_da_ban) }} vé</span><b>{{ $money($source->doanh_thu) }}</b></p></div>
-            @empty<div class="stats-empty">@include('admin.partials.icon',['name'=>'ticket'])<strong>Chưa có dữ liệu nguồn đặt</strong><p>Doanh thu được phân theo kênh online và tại quầy.</p></div>@endforelse
+            @forelse($doanhThuTheoNguon as $source)<div class="stats-source"><div><strong>{{ ['online'=>'Đặt vé trực tuyến','truc_tiep'=>'Bán tại quầy'][$source->nguon_dat] ?? $source->nguon_dat }}</strong><span>{{ number_format(100*$source->doanh_thu/$sourceTotal,1,',','.') }}%</span></div><progress class="mgr-progress" value="{{ round(100*$source->doanh_thu/$sourceTotal,2) }}" max="100" aria-label="Tỷ lệ doanh thu"></progress><p><span>{{ $number($source->ve_da_ban) }} vé</span><b>{{ $money($source->doanh_thu) }}</b></p></div>
+            @empty<div class="stats-empty mgr-empty">@include('admin.partials.icon',['name'=>'ticket'])<strong>Chưa có dữ liệu nguồn đặt</strong><p>Doanh thu được phân theo kênh online và tại quầy.</p></div>@endforelse
         </section>
     </div>
     <section id="stats-staff"><div class="stats-section-heading"><div><h2>Kết quả công việc nhân viên</h2><p>Mở từng nhóm nghiệp vụ để xem chi tiết · {{ $period }}</p></div><a class="btn" href="{{ route('staff.quanly.nhansu') }}">Quản lý nhân sự →</a></div>

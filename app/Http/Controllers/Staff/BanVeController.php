@@ -24,6 +24,7 @@ class BanVeController extends Controller
     {
         $nhanVien = auth('staff')->user();
         $this->kiemTraNhanVienCoChiNhanh();
+        app(\App\Services\HuyVeService::class)->chotHuyHetHan();
 
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
@@ -31,6 +32,7 @@ class BanVeController extends Controller
             'ngay' => ['nullable', 'date_format:Y-m-d'],
             'ngay_thong_ke' => ['nullable', 'date_format:Y-m-d'],
             'trang_thai' => ['nullable', 'in:cho_thanh_toan,da_thanh_toan,da_huy'],
+            'con_ghe' => ['nullable', 'boolean'],
         ]);
 
         $tuKhoa = trim((string) ($data['q'] ?? ''));
@@ -100,6 +102,9 @@ class BanVeController extends Controller
             $suat->setAttribute('da_het_ghe', $sucChua > 0 && $conTrong <= 0);
         });
 
+        if ($request->boolean('con_ghe')) {
+            $suatChieus = $suatChieus->filter(fn ($suat) => ! $suat->ly_do_khoa_ban && $suat->so_ghe_con_trong > 0);
+        }
         $suatTheoPhim = $suatChieus->groupBy('phim_id');
         $chiNhanh = $suatChieus->first()?->phongChieu?->chiNhanh ?: $nhanVien->chiNhanh;
 
@@ -121,6 +126,7 @@ class BanVeController extends Controller
     public function chonGhe(SuatChieu $suatChieu)
     {
         $this->kiemTraChiNhanh($suatChieu);
+        app(\App\Services\HuyVeService::class)->chotHuyHetHan();
         if ($lyDo = app(SuatChieuKhaDungService::class)->lyDoKhongTheBanTrucTiep($suatChieu)) {
             return redirect()->route('staff.banve.index')->withErrors(['loi' => $lyDo]);
         }
@@ -169,6 +175,7 @@ class BanVeController extends Controller
     public function luu(Request $request, SuatChieu $suatChieu)
     {
         $this->kiemTraChiNhanh($suatChieu);
+        app(\App\Services\HuyVeService::class)->chotHuyHetHan();
         if ($lyDo = app(SuatChieuKhaDungService::class)->lyDoKhongTheBanTrucTiep($suatChieu)) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => $lyDo, 'errors' => ['loi' => [$lyDo]]], 422);
@@ -180,6 +187,7 @@ class BanVeController extends Controller
             'ghe_ids' => 'required|array|min:1',
             'ghe_ids.*' => 'exists:ghe,id',
             'so_dien_thoai_khach' => 'nullable|string|max:20',
+            'ten_khach_hang' => 'nullable|string|max:100',
             'ma_giam_gia' => 'nullable|string|max:60',
             'combo_so_luong' => 'nullable|array',
             'combo_so_luong.*' => 'nullable|integer|min:0|max:20',
@@ -192,6 +200,7 @@ class BanVeController extends Controller
         $khachHang = $soDienThoaiKhach
             ? User::where('so_dien_thoai', $soDienThoaiKhach)->first()
             : null;
+        $tenKhachHang = trim((string) $request->input('ten_khach_hang', '')) ?: $khachHang?->name;
         $maGiamGia = strtoupper(trim((string) $request->input('ma_giam_gia', '')));
         $comboSoLuong = collect($request->input('combo_so_luong', []))
             ->map(fn ($soLuong) => (int) $soLuong)
@@ -201,7 +210,7 @@ class BanVeController extends Controller
         $tongTienGoc = 0;
 
         try {
-            DB::transaction(function () use ($gheIds, $suatChieu, $comboSoLuong, $soDienThoaiKhach, $khachHang, $maGiamGia, &$veList, &$ketQuaGiamGia, &$tongTienGoc) {
+            DB::transaction(function () use ($gheIds, $suatChieu, $comboSoLuong, $soDienThoaiKhach, $khachHang, $tenKhachHang, $maGiamGia, &$veList, &$ketQuaGiamGia, &$tongTienGoc) {
                 foreach ($gheIds as $gheId) {
                     $ghe = Ghe::where('phong_chieu_id', $suatChieu->phong_chieu_id)->findOrFail($gheId);
 
@@ -225,7 +234,7 @@ class BanVeController extends Controller
                         'trang_thai' => 'cho_thanh_toan',
                         'nguon_dat' => 'truc_tiep',
                         'loai_khach' => $khachHang ? 'khach_hang' : 'truc_tiep',
-                        'khach_ten' => $khachHang?->name,
+                        'khach_ten' => $tenKhachHang,
                         'khach_email' => $khachHang?->email,
                         'khach_so_dien_thoai' => $khachHang?->so_dien_thoai,
                         'da_soat_ve' => false,
@@ -486,13 +495,13 @@ class BanVeController extends Controller
         Ve::whereIn('id', $veIds)->update([
             'ma_dat_ve' => $maDatVe,
             'loai_khach' => $khachHang ? 'khach_hang' : 'truc_tiep',
-            'khach_ten' => $khachHang?->name,
+            'khach_ten' => $veDauTien->khach_ten ?: $khachHang?->name,
             'khach_email' => $khachHang?->email,
             'khach_so_dien_thoai' => $khachHang?->so_dien_thoai,
             'bill_ten_rap' => $chiNhanh?->ten_chi_nhanh,
             'bill_dia_chi_rap' => $chiNhanh?->dia_chi,
             'bill_hotline_rap' => $chiNhanh?->so_dien_thoai,
-            'bill_ten_khach' => $khachHang?->name ?: 'Khách tại quầy',
+            'bill_ten_khach' => $veDauTien->khach_ten ?: $khachHang?->name ?: 'Khách tại quầy',
             'bill_email' => $khachHang?->email,
             'bill_sdt' => $khachHang?->so_dien_thoai ?: $soDienThoaiKhach,
             'bill_ten_phim' => $suatChieu?->phim?->ten_phim,

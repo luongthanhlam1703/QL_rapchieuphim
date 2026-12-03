@@ -30,4 +30,9 @@ class ChiNhanh extends Model
     {
         return $this->hasMany(PhanCa::class, 'chi_nhanh_id');
     }
+
+    public function datBaoPhongs()
+    {
+        return $this->hasMany(DatBaoPhong::class, 'chi_nhanh_id');
+    }
 }

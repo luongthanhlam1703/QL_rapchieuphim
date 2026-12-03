@@ -24,7 +24,7 @@ class LoginController extends Controller
     ];
 
     private const ROUTE_THEO_VAI_TRO = [
-        'admin' => 'admin.tag.index',
+        'admin' => 'admin.thongke.index',
         'chu' => 'staff.chu',
         'quan_ly' => 'staff.quan_ly',
         'thu_ngan' => 'staff.thungan.index',

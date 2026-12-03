@@ -6,7 +6,7 @@
     @php
         $nhanTrangThai = [
             'moi' => 'Chờ Quản lý xác nhận',
-            'dang_xu_ly' => 'Đang tạm dừng - đang sửa',
+            'dang_xu_ly' => 'Phòng đang tạm dừng',
             'da_sua' => 'Chờ Quản lý xác nhận mở lại',
             'hoan_tat' => 'Đã hoàn tất',
             'tu_choi' => 'Bị từ chối',
@@ -20,6 +20,7 @@
         <p class="muted">Kỹ thuật viên báo lỗi, theo dõi trạng thái và báo đã sửa xong sau khi Quản lý tạm dừng phòng.</p>
 
         @if ($thongKeCaNhan)
+            <details><summary>Thống kê của tôi</summary>
             <form method="GET" action="{{ route('staff.ky_thuat') }}" class="actions">
                 @if ($tuKhoa)
                     <input type="hidden" name="q" value="{{ $tuKhoa }}">
@@ -33,12 +34,13 @@
                 <div class="work-stat"><strong>{{ $thongKeCaNhan['so_bao_loi'] }}</strong><span>Báo lỗi đã tạo</span></div>
                 <div class="work-stat"><strong>{{ $thongKeCaNhan['so_da_sua'] }}</strong><span>Báo lỗi đã sửa xong</span></div>
             </div>
+            </details>
         @endif
 
         <form method="GET" action="{{ route('staff.ky_thuat') }}" class="actions">
             <input type="hidden" name="ngay_thong_ke" value="{{ $ngayThongKe }}">
-            <input type="text" name="q" value="{{ $tuKhoa }}" placeholder="Phòng, ghế, nội dung lỗi">
-            <select name="trang_thai">
+            <input type="text" name="q" value="{{ $tuKhoa }}" aria-label="Phòng, ghế hoặc nội dung lỗi" placeholder="Phòng, ghế, nội dung lỗi">
+            <select name="trang_thai" aria-label="Trạng thái sự cố">
                 <option value="dang_mo" {{ $trangThai === 'dang_mo' ? 'selected' : '' }}>Đang mở</option>
                 <option value="moi" {{ $trangThai === 'moi' ? 'selected' : '' }}>Chờ Quản lý xác nhận</option>
                 <option value="dang_xu_ly" {{ $trangThai === 'dang_xu_ly' ? 'selected' : '' }}>Đang tạm dừng - đang sửa</option>
@@ -71,12 +73,27 @@
                         <td>
                             <strong>{{ $baoTri->tieu_de }}</strong><br>
                             <span class="muted">{{ $baoTri->mo_ta }}</span>
+                            @if ($baoTri->ghi_chu_sua)<p>Kết quả sửa · {{ $baoTri->ghi_chu_sua }}</p>@endif
+                            @if (in_array($baoTri->trang_thai, ['moi','dang_xu_ly','da_sua'], true))
+                                <details>
+                                    <summary>Lịch trong phòng</summary>
+                                    @foreach (($suatSapToi[$baoTri->phong_chieu_id] ?? collect())->take(4) as $suat)
+                                        <div>{{ \Carbon\Carbon::parse($suat->ngay_chieu)->format('d/m') }} {{ substr($suat->gio_bat_dau, 0, 5) }} · {{ $suat->phim?->ten_phim }}</div>
+                                    @endforeach
+                                    @foreach (($doanSapToi[$baoTri->phong_chieu_id] ?? collect())->take(4) as $don)
+                                        <div>{{ $don->bat_dau->format('d/m H:i') }} · Bao phòng {{ $don->ma_don }}</div>
+                                    @endforeach
+                                    @if (! isset($suatSapToi[$baoTri->phong_chieu_id]) && ! isset($doanSapToi[$baoTri->phong_chieu_id]))
+                                        <div>Chưa có lịch sắp tới.</div>
+                                    @endif
+                                </details>
+                            @endif
                         </td>
                         <td>{{ $baoTri->phongChieu->chiNhanh->ten_chi_nhanh }}<br>{{ $baoTri->phongChieu->ten_phong }}</td>
                         <td>{{ $baoTri->ghe?->ky_hieu_ghe ?? 'Toàn phòng' }}</td>
                         <td>{{ $nhanMucDo[$baoTri->muc_do] ?? $baoTri->muc_do }}</td>
                         <td>
-                            {{ $nhanTrangThai[$baoTri->trang_thai] ?? $baoTri->trang_thai }}
+                            {{ $baoTri->trang_thai === 'dang_xu_ly' && $baoTri->nhan_vien_xu_ly_id ? 'Đang sửa' : ($nhanTrangThai[$baoTri->trang_thai] ?? $baoTri->trang_thai) }}
                             @if ($baoTri->trang_thai === 'tu_choi' && $baoTri->ly_do_tu_choi)
                                 <br><span class="muted">Lý do: {{ $baoTri->ly_do_tu_choi }}</span>
                             @endif
@@ -88,11 +105,19 @@
                             @endif
                         </td>
                         <td>
-                            @if ($baoTri->trang_thai === 'dang_xu_ly')
+                            @if ($baoTri->trang_thai === 'dang_xu_ly' && ! $baoTri->nhan_vien_xu_ly_id)
+                                <form method="POST" action="{{ route('staff.kythuat.trangthai', $baoTri) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="hidden" name="trang_thai" value="nhan_sua">
+                                    <button type="submit">Nhận sửa</button>
+                                </form>
+                            @elseif ($baoTri->trang_thai === 'dang_xu_ly' && (int) $baoTri->nhan_vien_xu_ly_id === (int) auth('staff')->id())
                                 <form method="POST" action="{{ route('staff.kythuat.trangthai', $baoTri) }}" class="actions" onsubmit="return confirm('Báo sự cố này đã sửa xong?')">
                                     @csrf
                                     @method('PATCH')
                                     <input type="hidden" name="trang_thai" value="da_sua">
+                                    <label>Kết quả sửa<textarea name="ghi_chu_sua" maxlength="2000" required></textarea></label>
                                     <button type="submit">Báo đã sửa xong</button>
                                 </form>
                             @else

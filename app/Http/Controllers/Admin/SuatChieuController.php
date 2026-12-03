@@ -8,6 +8,7 @@ use App\Models\Phim;
 use App\Models\PhongChieu;
 use App\Models\SuatChieu;
 use App\Services\SuatChieuKhaDungService;
+use App\Services\SuatChieuService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,13 +17,9 @@ use Illuminate\View\View;
 
 class SuatChieuController extends Controller
 {
-    private const TRANG_THAI_PHIM_CHO_PHEP = ['dang_chieu', 'sap_chieu'];
-    private const DINH_DANG = ['2D' => '2D', '3D' => '3D', 'IMAX' => 'IMAX', '4DX' => '4DX'];
-    private const NGON_NGU_HIEN_THI = [
-        'Phụ đề Việt' => 'Phụ đề Việt',
-        'Lồng tiếng Việt' => 'Lồng tiếng Việt',
-        'Thuyết minh' => 'Thuyết minh',
-    ];
+    private const TRANG_THAI_PHIM_CHO_PHEP = SuatChieuService::TRANG_THAI_PHIM_CHO_PHEP;
+    private const DINH_DANG = SuatChieuService::DINH_DANG;
+    private const NGON_NGU_HIEN_THI = SuatChieuService::NGON_NGU_HIEN_THI;
     private const TRUONG_KHOA_KHI_CO_VE = ['phim_id', 'phong_chieu_id', 'ngay_chieu', 'gio_bat_dau', 'gio_ket_thuc'];
     private const TRUONG_DUOC_SUA_KHI_CO_VE = ['gia_ve_goc', 'gia_ve_doi', 'dinh_dang', 'ngon_ngu_hien_thi', 'ghi_chu'];
 
@@ -188,13 +185,9 @@ class SuatChieuController extends Controller
         ]));
     }
 
-    public function store(Request $request, SuatChieuKhaDungService $khaDungService): RedirectResponse
+    public function store(Request $request, SuatChieuService $service): RedirectResponse
     {
-        $data = $this->validateData($request);
-        $this->kiemTraTrangThaiTaiThoiDiemLuu($data);
-        $this->kiemTraTrungLich($data, $khaDungService);
-
-        SuatChieu::create($data);
+        $service->tao($request);
 
         return $this->redirectSauKhiLuu($request, 'Đã thêm suất chiếu.');
     }
@@ -235,10 +228,12 @@ class SuatChieuController extends Controller
             return $this->redirectSauKhiLuu($request, 'Đã cập nhật thông tin phụ của suất chiếu.');
         }
 
-        $this->kiemTraTrangThaiTaiThoiDiemLuu($data);
-        $this->kiemTraTrungLich($data, $khaDungService, $suatChieu->id);
-
-        $suatChieu->update($data);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($data, $khaDungService, $suatChieu) {
+            PhongChieu::whereKey($data['phong_chieu_id'])->lockForUpdate()->firstOrFail();
+            $this->kiemTraTrangThaiTaiThoiDiemLuu($data);
+            $this->kiemTraTrungLich($data, $khaDungService, $suatChieu->id);
+            $suatChieu->update($data);
+        }, 3);
 
         return $this->redirectSauKhiLuu($request, 'Đã cập nhật suất chiếu.');
     }
@@ -249,8 +244,8 @@ class SuatChieuController extends Controller
             return back()->withErrors(['loi' => 'Không thể xóa suất chiếu đã có vé.']);
         }
 
-        if ($this->trangThaiThoiGianSuatChieu($suatChieu) === 'dang_chieu') {
-            return back()->withErrors(['loi' => 'Không thể xóa suất chiếu đang chiếu. Hãy xóa trước giờ chiếu hoặc sau khi chiếu xong.']);
+        if (app(SuatChieuKhaDungService::class)->daBatDau($suatChieu)) {
+            return back()->withErrors(['loi' => 'Không thể xóa suất chiếu đã bắt đầu.']);
         }
 
         $suatChieu->delete();
@@ -258,7 +253,7 @@ class SuatChieuController extends Controller
         return $this->redirectSauKhiLuu($request, 'Đã xóa suất chiếu.');
     }
 
-    public function bulkDestroy(Request $request): RedirectResponse
+    public function bulkDestroy(Request $request, SuatChieuKhaDungService $khaDungService): RedirectResponse
     {
         $data = $request->validate([
             'suat_chieu_ids' => ['required', 'array', 'min:1'],
@@ -271,16 +266,17 @@ class SuatChieuController extends Controller
             ->whereIn('id', $data['suat_chieu_ids'])
             ->get();
 
-        $coSuatBiKhoa = $suatChieus->contains(function (SuatChieu $suatChieu) {
-            return $suatChieu->ves_count > 0
-                || $this->trangThaiThoiGianSuatChieu($suatChieu) === 'dang_chieu';
-        });
+        $coSuatBiKhoa = $suatChieus->contains(
+            fn (SuatChieu $suatChieu) => $suatChieu->ves_count > 0 || $khaDungService->daBatDau($suatChieu)
+        );
 
         if ($coSuatBiKhoa) {
-            return back()->withErrors(['loi' => 'Chỉ có thể xóa nhanh các suất chưa có vé và không đang chiếu.']);
+            return back()->withErrors(['loi' => 'Chỉ có thể xóa nhanh các suất chưa bắt đầu và chưa có vé.']);
         }
 
-        SuatChieu::whereIn('id', $suatChieus->pluck('id'))->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($suatChieus) {
+            $suatChieus->each->delete();
+        });
 
         return $this->redirectSauKhiLuu($request, 'Đã xóa ' . $suatChieus->count() . ' suất chiếu.');
     }
@@ -365,90 +361,27 @@ class SuatChieuController extends Controller
         if ($chiNhanhId) {
             return redirect()
                 ->route('admin.suatchieu.chinhanh', ['chiNhanh' => $chiNhanhId, ...$query])
-                ->withErrors(['loi' => 'Không thể sửa suất chiếu đang chiếu hoặc đã có vé.']);
+                ->withErrors(['loi' => 'Không thể sửa suất chiếu đã bắt đầu hoặc đã có vé.']);
         }
 
         return redirect()
             ->route('admin.suatchieu.index')
-            ->withErrors(['loi' => 'Không thể sửa suất chiếu đang chiếu hoặc đã có vé.']);
+            ->withErrors(['loi' => 'Không thể sửa suất chiếu đã bắt đầu hoặc đã có vé.']);
     }
 
     private function validateData(Request $request): array
     {
-        $data = $request->validate([
-            'phim_id' => ['required', 'integer', 'exists:phim,id'],
-            'phong_chieu_id' => ['required', 'integer', 'exists:phong_chieu,id'],
-            'ngay_chieu' => ['required', 'date'],
-            'gio_bat_dau' => ['required', 'date_format:H:i'],
-            'gio_ket_thuc' => ['required', 'date_format:H:i'],
-            'gia_ve_goc' => ['required', 'numeric', 'min:0'],
-            'gia_ve_doi' => ['required', 'numeric', 'min:0'],
-            'dinh_dang' => ['nullable', 'in:2D,3D,IMAX,4DX'],
-            'ngon_ngu_hien_thi' => ['nullable', 'in:Phụ đề Việt,Lồng tiếng Việt,Thuyết minh'],
-            'ghi_chu' => ['nullable', 'string', 'max:255'],
-        ], [
-            'phim_id.required' => 'Chọn phim cho suất chiếu.',
-            'phong_chieu_id.required' => 'Chọn phòng chiếu.',
-            'ngay_chieu.required' => 'Chọn ngày chiếu.',
-            'gio_bat_dau.required' => 'Chọn giờ bắt đầu.',
-            'gio_ket_thuc.required' => 'Chọn giờ kết thúc.',
-            'gia_ve_goc.required' => 'Nhập giá ghế thường.',
-            'gia_ve_doi.required' => 'Nhập giá ghế đôi.',
-        ]);
-
-        $data['dinh_dang'] = ($data['dinh_dang'] ?? null) ?: '2D';
-        $data['ngon_ngu_hien_thi'] = ($data['ngon_ngu_hien_thi'] ?? null) ?: 'Phụ đề Việt';
-        $data['ngay_chieu'] = Carbon::parse($data['ngay_chieu'])->format('Y-m-d');
-
-        $batDau = Carbon::parse($data['ngay_chieu'] . ' ' . $data['gio_bat_dau']);
-        $ketThuc = Carbon::parse($data['ngay_chieu'] . ' ' . $data['gio_ket_thuc']);
-
-        if ($ketThuc->lte($batDau)) {
-            throw ValidationException::withMessages(['gio_ket_thuc' => 'Giờ kết thúc phải sau giờ bắt đầu.']);
-        }
-
-        return $data;
+        return app(SuatChieuService::class)->validateData($request);
     }
 
     private function kiemTraTrangThaiTaiThoiDiemLuu(array $data): void
     {
-        $phim = Phim::findOrFail($data['phim_id']);
-        $phong = PhongChieu::with('chiNhanh')->findOrFail($data['phong_chieu_id']);
-
-        if (! in_array($phim->trang_thai, self::TRANG_THAI_PHIM_CHO_PHEP, true)) {
-            throw ValidationException::withMessages(['phim_id' => 'Phim này không còn ở trạng thái được lập suất.']);
-        }
-
-        if ($phong->trang_thai !== 'hoat_dong') {
-            throw ValidationException::withMessages(['phong_chieu_id' => 'Phòng chiếu đang bảo trì, không thể tạo suất.']);
-        }
-
-        if ($phong->chiNhanh?->trang_thai !== 'hoat_dong') {
-            throw ValidationException::withMessages(['phong_chieu_id' => 'Chi nhánh đang tạm ngừng, không thể tạo suất.']);
-        }
+        app(SuatChieuService::class)->kiemTraTrangThaiTaiThoiDiemLuu($data);
     }
 
     private function kiemTraTrungLich(array $data, SuatChieuKhaDungService $khaDungService, ?int $boQuaSuatChieuId = null): void
     {
-        $suatTrung = $khaDungService->suatChieuBiTrung(
-            (int) $data['phong_chieu_id'],
-            $data['ngay_chieu'],
-            $data['gio_bat_dau'],
-            $data['gio_ket_thuc'],
-            $boQuaSuatChieuId
-        );
-
-        if (! $suatTrung) {
-            return;
-        }
-
-        $tenPhim = $suatTrung->phim?->ten_phim ?: 'phim khác';
-        $gioBatDau = Carbon::parse($suatTrung->gio_bat_dau)->format('H:i');
-        $gioKetThuc = Carbon::parse($suatTrung->gio_ket_thuc)->format('H:i');
-
-        throw ValidationException::withMessages([
-            'gio_bat_dau' => 'Trùng với suất ' . $gioBatDau . ' - ' . $gioKetThuc . ' cua "' . $tenPhim . '".',
-        ]);
+        app(SuatChieuService::class)->kiemTraTrungLich($data, $khaDungService, $boQuaSuatChieuId);
     }
 
     private function chanDoiTruongDaKhoa(SuatChieu $suatChieu, array $data): void
@@ -484,36 +417,7 @@ class SuatChieuController extends Controller
 
     private function suatChieuBiKhoaSua(SuatChieu $suatChieu): bool
     {
-        return $suatChieu->ves()->exists()
-            || $this->trangThaiThoiGianSuatChieu($suatChieu) === 'dang_chieu';
-    }
-
-    private function trangThaiThoiGianSuatChieu(SuatChieu $suatChieu): string
-    {
-        [$batDau, $ketThuc] = $this->khoangThoiGianSuatChieu($suatChieu);
-        $now = Carbon::now('Asia/Ho_Chi_Minh');
-
-        if ($now->lt($batDau)) {
-            return 'sap_chieu';
-        }
-
-        if ($now->lte($ketThuc)) {
-            return 'dang_chieu';
-        }
-
-        return 'da_chieu_xong';
-    }
-
-    private function khoangThoiGianSuatChieu(SuatChieu $suatChieu): array
-    {
-        $ngay = Carbon::parse($suatChieu->ngay_chieu)->format('Y-m-d');
-        $batDau = Carbon::parse($ngay . ' ' . $suatChieu->gio_bat_dau, 'Asia/Ho_Chi_Minh');
-        $ketThuc = Carbon::parse($ngay . ' ' . $suatChieu->gio_ket_thuc, 'Asia/Ho_Chi_Minh');
-
-        if ($ketThuc->lte($batDau)) {
-            $ketThuc->addDay();
-        }
-
-        return [$batDau, $ketThuc];
+        return app(SuatChieuKhaDungService::class)->daBatDau($suatChieu)
+            || $suatChieu->ves()->exists();
     }
 }

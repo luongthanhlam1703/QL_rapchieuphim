@@ -1,18 +1,16 @@
 @extends('layouts.staff')
 
-@section('tieu_de', 'Dashboard Chu rap')
+@section('tieu_de', 'Tổng quan chủ rạp')
 
 @section('noi_dung')
     <div class="panel">
-        <span class="badge">Chi xem</span>
-        <h2>Thong ke tong hop</h2>
-        <p class="muted">Chu rap xem bao cao tong hop toan he thong, khong thao tac chinh sua du lieu.</p>
+        <h2>Báo cáo toàn hệ thống</h2>
         <form method="GET" action="{{ url('/staff/chu') }}" class="actions">
-            <input type="date" name="tu_ngay" value="{{ $tuNgay }}">
-            <input type="date" name="den_ngay" value="{{ $denNgay }}">
-            <input type="number" name="nam" value="{{ $nam }}" min="2000" max="2100">
-            <button class="btn-primary" type="submit">Xem thong ke</button>
-            <a href="{{ url('/staff/chu') }}">Mac dinh</a>
+            <label>Từ ngày <input type="date" name="tu_ngay" value="{{ $tuNgay }}"></label>
+            <label>Đến ngày <input type="date" name="den_ngay" value="{{ $denNgay }}"></label>
+            <label>Năm <input type="number" name="nam" value="{{ $nam }}" min="2000" max="2100"></label>
+            <button class="btn-primary" type="submit">Xem thống kê</button>
+            <a href="{{ url('/staff/chu') }}">Đặt lại</a>
         </form>
     </div>
 
@@ -23,8 +21,29 @@
         <div class="task"><h3>Nhan vien dang lam</h3><p>{{ $tongQuan['nhan_vien_dang_lam'] }}/{{ $tongQuan['so_nhan_vien'] }} nhan vien</p></div>
     </div>
 
+    <section class="panel">
+        <h3>Lấp đầy và bao phòng theo chi nhánh</h3>
+        <p class="muted">Tỷ lệ lấp đầy dựa trên số vị trí ghế đã bán của các suất công khai trong kỳ. Tiền bao phòng lọc theo ngày thu hoặc hoàn. Công nợ lọc theo ngày chiếu.</p>
+        <div style="overflow-x:auto">
+            <table>
+                <thead><tr><th>Chi nhánh</th><th>Lấp đầy</th><th>Đã thu bao phòng</th><th>Đã hoàn</th><th>Còn phải thu</th></tr></thead>
+                <tbody>
+                    @foreach ($baoCaoTheoRap as $dong)
+                        <tr>
+                            <th scope="row">{{ $dong['rap'] }}</th>
+                            <td>{{ $dong['lap_day'] === null ? '—' : number_format($dong['lap_day'], 1, ',', '.').'%' }}</td>
+                            <td>{{ number_format($dong['coc'] + $dong['con_lai'] + $dong['toan_bo'], 0, ',', '.') }} đ</td>
+                            <td>{{ number_format($dong['da_hoan'] + $dong['hoan_qua_doi_soat'], 0, ',', '.') }} đ</td>
+                            <td>{{ number_format($dong['con_phai_thu'], 0, ',', '.') }} đ</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <div class="panel">
-        <h3>Doanh thu theo chi nhanh</h3>
+        <h3>Doanh thu vé theo chi nhánh</h3>
         <table>
             <tr>
                 <th>Chi nhanh</th>

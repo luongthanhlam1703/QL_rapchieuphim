@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Phim;
 use App\Models\Tag;
+use App\Services\SuatChieuKhaDungService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -96,8 +97,13 @@ class PhimController extends Controller
         return redirect()->route('admin.phim.index')->with('thongbao', 'Đã cập nhật phim.');
     }
 
-    public function destroy(Phim $phim): RedirectResponse
+    public function destroy(Phim $phim, SuatChieuKhaDungService $khaDungService): RedirectResponse
     {
+        $suatDauTien = $phim->suatChieus()->orderBy('ngay_chieu')->orderBy('gio_bat_dau')->first();
+        if ($suatDauTien && $khaDungService->daBatDau($suatDauTien)) {
+            return back()->withErrors(['loi' => 'Không thể xóa phim có suất chiếu đã bắt đầu.']);
+        }
+
         $this->xoaPosterCu($phim->poster);
         $phim->delete();
 
@@ -119,6 +125,7 @@ class PhimController extends Controller
             'ten_phim' => ['required', 'string', 'max:255'],
             'thoi_luong' => ['required', 'integer', 'min:1'],
             'trang_thai' => ['required', 'in:dang_chieu,sap_chieu,ngung_chieu'],
+            'an_khoi_danh_muc' => ['sometimes', 'boolean'],
             'mo_ta' => ['nullable', 'string'],
             'dao_dien' => ['nullable', 'string', 'max:255'],
             'dien_vien' => ['nullable', 'string', 'max:255'],

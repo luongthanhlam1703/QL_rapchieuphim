@@ -6,9 +6,12 @@
         ->whereHas('phongChieu', fn ($query) => $query->where('chi_nhanh_id', $quanLy->chi_nhanh_id))->count();
     $menuQuanLy = [
         ['label' => 'Tổng quan chi nhánh', 'route' => 'staff.quan_ly', 'match' => 'staff.quan_ly', 'icon' => 'grid'],
-        ['label' => 'Nhân sự & ca làm', 'route' => 'staff.quanly.nhansu', 'match' => ['staff.quanly.nhansu', 'staff.quanly.nhanvien.*', 'staff.quanly.phanca.*', 'staff.quanly.yeucau.*', 'staff.quanly.nhatky'], 'icon' => 'users', 'count' => $soYeuCau],
+        ['label' => 'Suất chiếu', 'route' => 'staff.quanly.suatchieu.index', 'match' => 'staff.quanly.suatchieu.*', 'icon' => 'film'],
+        ['label' => 'Đơn bao phòng', 'route' => 'staff.quanly.baophong.index', 'match' => 'staff.quanly.baophong.*', 'icon' => 'calendar'],
+        ['label' => 'Nhân sự & ca làm', 'route' => 'staff.quanly.nhansu', 'match' => ['staff.quanly.nhansu', 'staff.quanly.nhanvien.*', 'staff.quanly.phanca.*', 'staff.quanly.yeucau.*', 'staff.quanly.nhatky', 'staff.quanly.lichsu'], 'icon' => 'users', 'count' => $soYeuCau],
         ['label' => 'Phòng & sự cố', 'route' => 'staff.quanly.baotri.danhsach', 'match' => 'staff.quanly.baotri.*', 'icon' => 'building', 'count' => $soSuCo],
         ['label' => 'Thống kê & báo cáo', 'route' => 'staff.quanly.thongke', 'match' => 'staff.quanly.thongke', 'icon' => 'chart'],
+        ['label' => 'Chốt ca thu ngân', 'route' => 'staff.quanly.chotca.index', 'match' => 'staff.quanly.chotca.*', 'icon' => 'receipt'],
     ];
 @endphp
 <!DOCTYPE html>
@@ -50,10 +53,11 @@
             <header class="admin-topbar">
                 <button class="admin-menu-toggle" id="manager-menu-toggle" type="button" aria-label="Mở menu quản lý" aria-controls="manager-sidebar" aria-expanded="false">@include('admin.partials.icon', ['name' => 'menu'])</button>
                 <div class="admin-heading">
-                    <nav class="admin-breadcrumb" aria-label="Đường dẫn"><a href="{{ route('staff.quan_ly') }}">Quản lý chi nhánh</a><span aria-hidden="true">›</span><span>@yield('tieu_de', 'Tổng quan')</span></nav>
+                    @unless(request()->routeIs('staff.quan_ly'))<nav class="admin-breadcrumb" aria-label="Đường dẫn"><a href="{{ route('staff.quan_ly') }}">Quản lý chi nhánh</a></nav>@endunless
                     <div class="admin-heading-title"><h1>@yield('tieu_de', 'Tổng quan chi nhánh')</h1></div>
                 </div>
                 <div class="admin-account">
+                    <time class="mgr-page-date" datetime="{{ now()->toDateString() }}">{{ now()->format('d/m/Y') }}</time>
                     <button class="admin-theme-toggle" type="button" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối">@include('admin.partials.icon', ['name' => 'sun'])</button>
                     <a class="admin-site-link manager-notification" href="{{ route('staff.thongbao.index') }}" aria-label="Thông báo: {{ $soThongBao }} chưa đọc" title="Thông báo">@include('admin.partials.icon', ['name' => 'bell'])@if ($soThongBao > 0)<span>{{ $soThongBao }}</span>@endif</a>
                     <span class="admin-avatar" aria-hidden="true">{{ mb_substr($quanLy->ho_ten, 0, 1) }}</span>
@@ -65,7 +69,6 @@
             <p class="admin-navigation-status" role="status" aria-live="polite"></p>
             <div class="admin-navigation-error" role="alert" hidden></div>
             <main class="admin-main manager-content" id="manager-content" tabindex="-1" data-navigation-root="{{ route('staff.quan_ly') }}" data-notifications-root="{{ route('staff.thongbao.index') }}">
-                <div class="manager-context"><span>@include('admin.partials.icon', ['name' => 'building']) {{ $quanLy->chiNhanh?->ten_chi_nhanh ?: 'Chưa phân công chi nhánh' }}</span><time datetime="{{ now()->toDateString() }}">{{ now()->format('d/m/Y') }}</time></div>
                 @if (session('thongbao'))<div class="flash" role="status">{{ session('thongbao') }}</div>@endif
                 @if ($errors->any())<div class="error-box" role="alert"><strong>Vui lòng kiểm tra lại thông tin.</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
                 @yield('noi_dung')

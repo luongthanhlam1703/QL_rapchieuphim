@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Models\NhanVien;
+use App\Services\NhatKyThaoTacService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -71,7 +73,10 @@ class QuanLyNhanVienController extends Controller
         $data['chi_nhanh_id'] = $this->chiNhanhDangQuanLy();
         $data['password'] = Hash::make($data['password'] ?? '123456');
 
-        NhanVien::create($data);
+        DB::transaction(function () use ($data) {
+            $nhanVien = NhanVien::create($data);
+            $this->ghiNhatKy($nhanVien, 'tao', null, $this->anhChupNhanVien($nhanVien));
+        });
 
         return redirect()->route('staff.quanly.nhanvien.danhsach')->with('thongbao', 'Thêm nhân viên thành công.');
     }
@@ -101,7 +106,13 @@ class QuanLyNhanVienController extends Controller
             unset($data['password']);
         }
 
-        $nhanVien->update($data);
+        DB::transaction(function () use ($nhanVien, $data) {
+            $nhanVien = NhanVien::lockForUpdate()->findOrFail($nhanVien->id);
+            $this->kiemTraQuyen($nhanVien);
+            $truoc = $this->anhChupNhanVien($nhanVien);
+            $nhanVien->update($data);
+            $this->ghiNhatKy($nhanVien, 'sua', $truoc, $this->anhChupNhanVien($nhanVien), isset($data['password']));
+        });
 
         return redirect()->route('staff.quanly.nhanvien.danhsach')->with('thongbao', 'Cập nhật nhân viên thành công.');
     }
@@ -110,11 +121,34 @@ class QuanLyNhanVienController extends Controller
     {
         $this->kiemTraQuyen($nhanVien);
 
-        $nhanVien->update([
-            'trang_thai' => $nhanVien->trang_thai === 'dang_lam' ? 'da_nghi' : 'dang_lam',
-        ]);
+        DB::transaction(function () use ($nhanVien) {
+            $nhanVien = NhanVien::lockForUpdate()->findOrFail($nhanVien->id);
+            $this->kiemTraQuyen($nhanVien);
+            $truoc = $this->anhChupNhanVien($nhanVien);
+            $nhanVien->update([
+                'trang_thai' => $nhanVien->trang_thai === 'dang_lam' ? 'da_nghi' : 'dang_lam',
+            ]);
+            $this->ghiNhatKy($nhanVien, 'doi_trang_thai', $truoc, $this->anhChupNhanVien($nhanVien));
+        });
 
         return back()->with('thongbao', 'Đã đổi trạng thái nhân viên.');
+    }
+
+    private function anhChupNhanVien(NhanVien $nhanVien): array
+    {
+        return $nhanVien->only(['ho_ten', 'email', 'so_dien_thoai', 'vai_tro', 'trang_thai']);
+    }
+
+    private function ghiNhatKy(NhanVien $nhanVien, string $hanhDong, ?array $truoc, array $sau, bool $doiMatKhau = false): void
+    {
+        $dongTu = ['tao' => 'thêm nhân viên', 'sua' => 'sửa hồ sơ nhân viên', 'doi_trang_thai' => 'đổi trạng thái nhân viên'][$hanhDong];
+        $tomTat = auth('staff')->user()->ho_ten.' đã '.$dongTu.' '.$nhanVien->ho_ten.'.';
+        if ($doiMatKhau) {
+            $tomTat .= ' Đặt lại mật khẩu.';
+        }
+        app(NhatKyThaoTacService::class)->ghi('nhan_vien.'.$hanhDong, $nhanVien->chi_nhanh_id, $tomTat, [
+            'doi_tuong' => $nhanVien, 'nhan_vien_lien_quan_id' => $nhanVien->id, 'truoc' => $truoc, 'sau' => $sau,
+        ]);
     }
 
     private function validateDuLieu(Request $request, ?NhanVien $nhanVien = null): array
